@@ -90,8 +90,10 @@ from src.api.onshape_client import (
 from src.api.write_policy import WriteRefused
 from src.context.cache import AssemblyCache
 from src.context.graph import AssemblyGraph
-from src.context.queries import assembly_overview, find_parts, fit_response
-from src.context.workspace import Target, Workspace, WorkspaceError
+from src.context.queries import (MAX_RESPONSE_BYTES, assembly_overview,
+                                  find_parts, fit_response)
+from src.context.tabs import TabIndex
+from src.context.workspace import Target, UnknownTarget, Workspace, WorkspaceError
 from src.skills.apply import (
     COPILOT_STUDIO_NAME,
     PREVIEW_STUDIO_NAME,
@@ -124,7 +126,7 @@ from src.skills.selections import (
     value_parameter,
 )
 from src.skills.templates import TEMPLATES
-from src.skills.validate import validate_params, validate_source
+from src.skills.validate import drop_symbol_hints, validate_params, validate_source
 
 logging.basicConfig(
     stream=sys.stderr,
@@ -144,19 +146,42 @@ mcp = FastMCP("frc-cad-copilot")
 _client: OnshapeApiClient | None = None
 _cache = AssemblyCache()
 _workspace = Workspace.load()
+_tabs = TabIndex(_workspace)
 # The FeatureScript bucket is ~100/day and shared. Iteration re-probes
 # near-identical bodies constantly, so an identical one costs nothing.
 _probes = ProbeCache()
 
 
-def _resolve(where: str, *, expect: str | None = None) -> Target:
+async def _resolve(where: str, *, expect: str | None = None) -> Target:
     """`where` into a target, or a message saying what would have worked.
 
     Replaced three opaque hex parameters on every tool. `expect` catches the
     session-observed mistake of handing a Part Studio id to an assembly tool
     before a request is spent on it.
+
+    A tab's own name ("Intake") is looked up in the documents robot.toml
+    lists, when robot.toml has no such name: twice a session was refused a
+    tab name that `frc_assemble` had just listed (src/context/tabs.py).
     """
-    target = _workspace.resolve(where, expect=expect)
+    global _tabs
+    try:
+        target = _workspace.resolve(where, expect=expect)
+    except UnknownTarget as exc:
+        text = (where or "").strip()
+        # A URL, raw ids or a robot.toml name of the wrong kind: a tab name
+        # would not fix any of those.
+        if not text or "/" in text or _workspace.has_name(text):
+            raise
+        if _tabs.workspace is not _workspace:  # swapped, e.g. by a test
+            _tabs = TabIndex(_workspace)
+        target = await _tabs.find(get_client(), text, expect=expect)
+        if target is None:
+            near = _tabs.near(text)
+            raise UnknownTarget(
+                f"{exc} No tab in the documents robot.toml lists is called "
+                f"{text!r} either"
+                + (f"; tabs with that in their name: {near}" if near else "")
+                + ".") from None
     if expect in ("assembly", "partstudio", "featurestudio") and not target.element_id:
         raise WorkspaceError(
             f"{where!r} names a document but not a tab. Open the {expect} tab "
@@ -218,13 +243,19 @@ async def onshape_check_connection() -> str:
     # list (descriptions, parameters) it started with. Measured 2026-11-26,
     # after a reconnect the reads worked but `values` was still not
     # accepted.
+    # Worded as information, not an order. Measured 2026-11-27 and 11-28: the
+    # old text ("Restart it ... START A NEW CONVERSATION") stopped two
+    # sessions whose work needed nothing new, one of them halfway through a
+    # design. Old code still works as it did; only a missing option needs it.
     if _source_stamp() > _LOADED_STAMP + 1.0:
-        payload["STALE_SERVER"] = (
-            "This copilot server is running older code than is on disk. "
-            "Restart it (/mcp -> frc-cad-copilot -> Reconnect), then START A "
-            "NEW CONVERSATION: a conversation keeps the tool list it began "
-            "with. Until then, tools may be missing options the instructions "
-            "describe.")
+        payload["server_update"] = (
+            "Newer copilot code is on disk than this server runs. Nothing is "
+            "broken: every tool works as it did when this conversation began, "
+            "so carry on with the task and mention this once at the end. Stop "
+            "only if a tool lacks an option the instructions describe, and say "
+            "which. The fix then is /mcp -> frc-cad-copilot -> Reconnect and a "
+            "new conversation, since a conversation keeps the tool list it "
+            "began with.")
 
     # What `where` accepts. Without this the model has to guess a name or ask
     # for a URL, which is how the first real session ended up pasting one.
@@ -325,23 +356,28 @@ async def onshape_assembly_overview(
     feature, rather than assuming its values. Costs one read from a ~94/day
     bucket.
 
+    FEATURE STUDIO: its FeatureScript source, a page of lines at a time. Pass
+    the studio a feature came from (`applied_by_copilot_from`) to read the
+    code behind it before changing it. One cheap read per page.
+
     Args:
-        where: An assembly or Part Studio. A name from robot.toml (see
-            `onshape_check_connection`), or a pasted Onshape URL. Copy the URL
-            with that tab open — every tab has its own address.
-        path: Assemblies only. Slash-separated component names from a previous
-            result, e.g. "Robot <1>/Drivetrain <1>". Omit for the top level.
+        where: An assembly, Part Studio or Feature Studio: the tab's name as
+            Onshape shows it, a name from robot.toml (see
+            `onshape_check_connection`), or a pasted Onshape URL.
+        path: Assemblies: slash-separated component names from a previous
+            result, e.g. "Robot <1>/Drivetrain <1>"; omit for the top level.
+            Feature Studios: a line range for the next page, e.g. "141-400".
         depth: Assemblies only. How many levels to show, 0-3. Defaults to 1.
     """
     try:
-        target = _resolve(where)
+        target = await _resolve(where)
         if not target.element_id:
             raise WorkspaceError(
                 f"{where!r} names a document but not a tab. Open the assembly "
                 f"or Part Studio tab and copy its URL, or add it to robot.toml.")
         client = get_client()
         kind, studios = target.kind, {}
-        if kind in (None, "partstudio"):
+        if kind in (None, "partstudio", "featurestudio"):
             # One cheap read (~9000/day) tells us what a pasted URL points at,
             # and which Feature Studios are the copilot's.
             elements = (await client.get(
@@ -350,10 +386,14 @@ async def onshape_assembly_overview(
             types = {e.get("id"): e.get("elementType") for e in elements}
             studios = {e.get("id"): e.get("name") for e in elements
                        if e.get("elementType") == "FEATURESTUDIO"}
-            if types.get(target.element_id) == "PARTSTUDIO":
-                kind = "partstudio"
+            kind = {"PARTSTUDIO": "partstudio", "FEATURESTUDIO": "featurestudio"}.get(
+                types.get(target.element_id), kind)
         if kind == "partstudio":
             return await _partstudio_overview(client, target, studios)
+        if kind == "featurestudio":
+            return await _featurestudio_source(
+                client, target, studios.get(target.element_id) or target.describe(),
+                lines=path)
         graph = await _load_graph(target)
     except Exception as exc:  # noqa: BLE001 - always answer the caller
         return _explain(exc)
@@ -508,6 +548,56 @@ async def _partstudio_overview(client, target: Target, studios: dict) -> str:
     )
 
 
+_LINE_RANGE = re.compile(r"^\s*(?:lines?\s*)?(\d+)\s*(?:-\s*(\d+))?\s*$", re.I)
+
+
+async def _featurestudio_source(client, target: Target, name: str, *,
+                                lines: str | None) -> str:
+    """A Feature Studio's source, one page of whole lines under the ceiling.
+
+    Exists because a session could not change the arm's stowed angle without
+    the code behind "Intake Arm 2023", and asked the user to open the studio
+    and paste it (2026-11-28). The pasted source then overturned the
+    session's own R102 finding: stowed was +150 deg relative, 114 absolute.
+    The module was 13.5 KB, past the 8 KB ceiling, hence pages.
+    """
+    source = (await client.get(
+        f"/featurestudios/d/{target.document_id}/{target.wvm}/{target.wvm_id}"
+        f"/e/{target.element_id}")).json().get("contents", "") or ""
+    every = source.splitlines()
+    first, last = 1, len(every)
+    if lines:
+        match = _LINE_RANGE.match(lines)
+        if not match:
+            raise WorkspaceError(
+                f"For a Feature Studio, `path` is a line range like \"141-400\", "
+                f"not {lines!r}.")
+        first = max(1, int(match.group(1)))
+        last = min(len(every), int(match.group(2) or len(every)))
+
+    def page(upto: int) -> dict:
+        out = {"feature_studio": name, "total_lines": len(every),
+               "lines": f"{first}-{upto}" if every else "none",
+               "source": "\n".join(every[first - 1:upto]),
+               "api_requests_used": 2}  # the tab list, then the source
+        if upto < len(every):
+            out["next"] = f'path="{upto + 1}-{len(every)}"'
+        if name.startswith(COPILOT_STUDIO_NAME) and upto >= len(every):
+            out["to_change_it"] = (
+                "Edit the whole module and pass it to frc_apply_featurescript "
+                "with the same feature_name in the same Part Studio; it "
+                "rewrites this studio and updates the feature in place.")
+        return out
+
+    # Whole lines, as many as fit. Encoding escapes quotes and newlines, so
+    # the size is measured on the encoded page, not guessed from the text.
+    upto = last
+    while upto > first and len(json.dumps(page(upto), indent=2,
+                                          ensure_ascii=False)) > MAX_RESPONSE_BYTES - 200:
+        upto = first + (upto - first) * 3 // 4
+    return json.dumps(page(upto), indent=2, ensure_ascii=False)
+
+
 @mcp.tool
 async def onshape_find_part(where: str, query: str) -> str:
     """Find components in an assembly whose name contains some text.
@@ -523,7 +613,7 @@ async def onshape_find_part(where: str, query: str) -> str:
             fragments match more; try "swerve" before "swerve module v3".
     """
     try:
-        target = _resolve(where, expect="assembly")
+        target = await _resolve(where, expect="assembly")
         graph = await _load_graph(target)
     except Exception as exc:  # noqa: BLE001 - always answer the caller
         return _explain(exc)
@@ -559,7 +649,7 @@ async def frc_probe_featurescript(where: str, body: str) -> str:
         body: The lambda source.
     """
     try:
-        target = _resolve(where, expect="partstudio")
+        target = await _resolve(where, expect="partstudio")
         client = get_client()
     except Exception as exc:  # noqa: BLE001
         return _explain(exc)
@@ -585,8 +675,9 @@ async def frc_probe_featurescript(where: str, body: str) -> str:
     out: dict = {
         "ok": result.ok,
         "api_requests_used": client.quota.requests_used - spent,
+        # Onshape has evaluated it, so our spelling hints are noise now.
         "problems": [p.to_dict() for p in result.problems]
-                    + [p.to_dict() for p in local],
+                    + [p.to_dict() for p in drop_symbol_hints(local)],
     }
     if result.ok and result.value is not None:
         out["result"] = result.value
@@ -618,7 +709,9 @@ async def frc_apply_featurescript(
     the FRC community maintains dozens (Tube Converter, CheeseIt!, Spur Gear).
 
     Probe the body first with `frc_probe_featurescript` — that is where line
-    numbers come from. This tool reports *that* something failed, rarely why.
+    numbers come from. A probe passing does not prove the feature: it runs on
+    the finished Part Studio, a feature mid-regeneration. If the feature
+    fails, Onshape's own message for it is reported.
 
     Only documents marked writable in robot.toml can be written to, and that is
     enforced inside the API client rather than here.
@@ -642,7 +735,7 @@ async def frc_apply_featurescript(
             returns the right `selections` and `values` under `apply_with`.
     """
     try:
-        target = _resolve(where, expect="partstudio")
+        target = await _resolve(where, expect="partstudio")
         client = get_client()
     except Exception as exc:  # noqa: BLE001
         return _explain(exc)
@@ -756,7 +849,8 @@ async def frc_apply_featurescript(
     except Exception as exc:  # noqa: BLE001
         return _explain(exc)
 
-    out["problems"] = out.get("problems", []) + [p.to_dict() for p in local]
+    out["problems"] = (out.get("problems", [])
+                       + [p.to_dict() for p in drop_symbol_hints(local)])
     out["api_requests_used"] = client.quota.requests_used - spent
     out.update(_quota_note(client))
     return json.dumps(out, indent=2)
@@ -793,7 +887,7 @@ async def frc_assemble(
         preview: Report what would be inserted and where, writing nothing.
     """
     try:
-        target = _resolve(where)
+        target = await _resolve(where)
         client = get_client()
     except Exception as exc:  # noqa: BLE001
         return _explain(exc)

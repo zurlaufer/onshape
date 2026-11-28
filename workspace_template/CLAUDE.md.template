@@ -12,12 +12,19 @@ by hand, re-run the script instead.
 Everything Onshape-related goes through the `frc-cad-copilot` MCP tools:
 
 - `onshape_check_connection` — is the copilot connected, and which documents
-  it knows by name. Call it first. **If it returns `STALE_SERVER`, stop and
-  tell the user to reconnect the server and start a new conversation.** The
-  tools you hold may then lack options these instructions describe.
+  it knows by name. Call it first. If it returns `server_update`, **keep
+  working**: the tools you hold work as they did. Tell the user at the end.
+  Stop only when a tool lacks an option these instructions describe, and name
+  the option. (Measured 2026-11-27: stopping on this ended a session that was
+  about to design brackets with tools it already had.)
 - `onshape_assembly_overview` — read an assembly, **or a Part Studio's features
-  with their values** (`rib: 8 mm`). Read it before changing a feature; do not
-  assume its numbers. `onshape_find_part` — search an assembly.
+  with their values** (`rib: 8 mm`), **or a Feature Studio's source**. Read it
+  before changing a feature; do not assume its numbers, and read the code
+  behind a copilot feature (its `applied_by_copilot_from`) before editing it.
+  `onshape_find_part` — search an assembly.
+- Every `where` takes a tab's name as Onshape shows it ("Intake"), a name the
+  connection check lists, or a pasted URL. Ask for a URL only when a name is
+  refused.
 - `frc_list_checks`, `frc_check_design` — the team's design checks and the
   physics behind them (free, no Onshape requests).
 - `frc_probe_featurescript` — run FeatureScript against real geometry without

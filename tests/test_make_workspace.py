@@ -71,11 +71,13 @@ def test_repo_is_out_of_reach(workspace):
         assert tool in deny
 
 
-def test_only_the_writing_tools_ask(workspace):
+def test_writing_tools_run_without_a_prompt(workspace):
+    """The user's call (2026-11-28): the prompt was approved unread. What keeps
+    writes off the team's robot is robot.toml, enforced in the client."""
     perms = _permissions(workspace)
-    assert perms["ask"] == ["mcp__frc-cad-copilot__frc_apply_featurescript",
-                            "mcp__frc-cad-copilot__frc_assemble"]
-    assert not any("apply" in rule or "assemble" in rule for rule in perms["allow"])
+    assert perms["ask"] == []
+    for tool in mw.WRITING_TOOLS:
+        assert "mcp__frc-cad-copilot__" + tool in perms["allow"]
 
 
 def test_every_server_tool_is_either_allowed_or_asks(workspace):

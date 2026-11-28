@@ -298,6 +298,41 @@ class TestSourceValidation:
                  '  return 1;\n}')
         assert errors(validate_source(probe, is_module=False)) == []
 
+    def test_box_as_a_name_is_refused_before_a_request(self):
+        """Hit three times on record, the last with the trap in CLAUDE.md."""
+        for probe in ("function(context is Context, queries) "
+                      "{ var box = evBox3d(context, {}); return 1; }",
+                      "function(context is Context, queries) "
+                      "{ const box = 1; return box; }",
+                      "function(box, queries) { return 1; }"):
+            problems = errors(validate_source(probe, is_module=False))
+            assert any("`box` is a reserved word" in p.message for p in problems), probe
+
+    def test_box_as_a_type_or_in_a_longer_name_is_fine(self):
+        probe = ('function(context is Context, queries) {\n'
+                 '  var faceBox = evBox3d(context, {});\n'
+                 '  var b = new box(1);\n'
+                 '  var label = "box";\n'
+                 '  return b is box;\n}')
+        assert errors(validate_source(probe, is_module=False)) == []
+
+    def test_the_sources_own_functions_are_not_unknown_symbols(self):
+        """2026-11-28: `cub`, `cut`, `named` and `feat` came back as warnings."""
+        probe = ('function(context is Context, queries) {\n'
+                 '  var cub = function(key, c1) { return key; };\n'
+                 '  const feat = defineFeature(function(context is Context, id is Id, '
+                 'definition is map) {});\n'
+                 '  function helper(x) { return x; }\n'
+                 '  return cub("a", 1) ~ helper(2) ~ feat(context, makeId("f"), {});\n}')
+        assert validate_source(probe, is_module=False) == []
+
+    def test_symbol_hints_are_dropped_once_onshape_has_answered(self):
+        from src.skills.validate import drop_symbol_hints
+        probe = ("function(context is Context, queries) "
+                 "{ return totallyMadeUpFunction(context); }")
+        problems = validate_source(probe, is_module=False)
+        assert problems and drop_symbol_hints(problems) == []
+
     def test_worst_severity_ranks_correctly(self):
         assert worst_severity([]) is None
         clean = validate_source(TubeHolePattern().render_probe(GOOD), is_module=False)

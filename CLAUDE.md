@@ -13,7 +13,7 @@ a session read STATUS.md twice, and still hit it.)
 ## Running things
 
 ```bash
-./.venv/Scripts/python.exe -m pytest tests/ -q      # offline, ~478 tests
+./.venv/Scripts/python.exe -m pytest tests/ -q      # offline, ~500 tests
 ./.venv/Scripts/python.exe scripts/check_no_print.py
 ./.venv/Scripts/python.exe scripts/smoke_auth.py    # 1 request
 ```
@@ -37,7 +37,8 @@ Windows venv path is hardcoded in `.mcp.json`; on macOS/Linux it is `.venv/bin/p
   bucket is **~100/day, shared**. It is the scarcest thing we call. Check before
   looping; `client.quota` reports it.
   `GET .../partstudios/.../features` is nearly as tight (~94 seen); every
-  `frc_apply_featurescript` reads it twice.
+  `frc_apply_featurescript` reads it once, and a write that fails spends one
+  evaluate request reading Onshape's reason.
 
 ## Prefer the community's geometry
 
@@ -56,7 +57,8 @@ constants), `climber.py` (over-centre lever), `geartrain.py` (shaft clearance).
 ## FeatureScript traps, all measured
 
 - **`box` is a reserved word.** `var box = ...` fails with
-  `mismatched input 'box' expecting ID`. Use `tubeBox`, `faceBox`.
+  `mismatched input 'box' expecting ID`. Use `tubeBox`, `faceBox`. Hit three
+  times with this line in front of the session, so `validate.py` now refuses it.
 - **A `Query` parameter's annotation MUST carry a `"Filter"`**, or the module
   fails to compile and the write path reports no reason.
 - **The evaluate endpoint rejects `import`, `annotation` and `export`** — send a
@@ -71,6 +73,11 @@ constants), `climber.py` (over-centre lever), `geartrain.py` (shaft clearance).
 - **The evaluate endpoint runs real modelling ops and persists nothing.** Use
   `makeId("...")` for the Id. So a probe can build a body, cut it and measure —
   see `scripts/verify_pocket_geometry.py`.
+- **A passing probe does not prove the feature.** The probe runs on the
+  finished Part Studio; a feature runs mid-regeneration. **Inside a feature,
+  `getProperty(PropertyType.NAME)` throws "Execution error"** on every part
+  (8 of 8), while `evBox3d` works; in a probe both work. Find parts by
+  geometry or `qCreatedBy`, not by name. `scripts/spike_feature_status.py`.
 - **Restoring a Feature Studio strands any feature inserted from it.** A custom
   feature is pinned to the microversion that defined it. When persisting, do not
   restore, and repoint the inserted feature's namespace after every rewrite.
@@ -83,6 +90,8 @@ constants), `climber.py` (over-centre lever), `geartrain.py` (shaft clearance).
 - **A module-level `... as IntegerBoundSpec` const stops the module compiling**
   (std 3029 and 3132), though it runs in an evaluate lambda. Use std's
   `POSITIVE_COUNT_BOUNDS` (default 2) or keep counts out of the parameters.
+  **`LengthBoundSpec` consts do compile** (seven in Intake Arm 2023, OK), so a
+  length's dialog default can be the designed value.
 - **Every Part Studio has 3 SHEET bodies before you draw anything**: the
   default planes. `qBodyType(..., BodyType.SHEET)` counts them; filter with
   `qConstructionFilter(q, ConstructionObject.NO)`. A session reported them as

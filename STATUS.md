@@ -931,3 +931,30 @@ Claude Code loads MCP tools on demand (the 2026-11-27 workspace session fetched 
 ToolSearch), so a ninth costs little there. The rule now: a capability gets a new tool only
 when it does not fit an existing one (module placement fitted `frc_assemble`), and never a
 generic API passthrough.
+
+**2026-11-28: the findings batch, built beside running sessions.** FINDINGS 2026-11-28 queued
+six changes from the robot and trash-can sessions. They were built in a separate worktree and
+merged only after the sessions ended. A change under `src/` makes a running server report
+itself out of date, and a workspace rebuild pushes a CLAUDE.md diff into the conversation.
+Both had stopped a session before. No new tool; still 8.
+
+- **A failed write says why.** Before the rollback, one evaluate request reads
+  `getFeatureError` for the failed feature. It returns Onshape's message word for word
+  (`scripts/spike_feature_status.py`). The write's reply carries the status, so a write now
+  reads the ~94/day features bucket once instead of twice.
+- **The cause of the tower mount's three ERRORs, measured.** Inside a feature,
+  `getProperty(NAME)` throws "Execution error" on every part, while `evBox3d` works. In a
+  probe both work. This is now a trap in CLAUDE.md, and "Execution error" in a failure names
+  it.
+- **`where` takes a tab's own name.** It is looked up in the documents `robot.toml` lists
+  (`src/context/tabs.py`). Writability still comes from `robot.toml` alone, and an
+  ambiguous name is refused, not guessed.
+- **`onshape_assembly_overview` reads a Feature Studio's source,** in pages of whole lines
+  under the 8 KB ceiling.
+- **The out-of-date notice is information, not an order.** It is now `server_update`, and
+  says "carry on". The workspace template no longer says "stop".
+- **`box` as a name is refused locally.** Symbol hints are dropped once Onshape has answered,
+  and the source's own functions no longer count as unknown.
+- **Writing tools no longer ask, at the user's request.** The user said the prompt was
+  approved unread. The boundary is `robot.toml` in the client. The user's own document
+  (`personal`) was added to it, as writable.

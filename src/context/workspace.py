@@ -46,6 +46,7 @@ __all__ = [
     "Workspace",
     "WorkspaceError",
     "UnknownTarget",
+    "check_kind",
     "parse_onshape_url",
     "DEFAULT_MANIFEST",
 ]
@@ -128,6 +129,18 @@ def parse_onshape_url(text: str) -> Target | None:
         wvm=(match.group("wvm") or "w").lower(),
         element_id=match.group("eid"),
     )
+
+
+def check_kind(target: Target, expect: str | None) -> Target:
+    """Refuse a target whose recorded kind is not the one a tool needs."""
+    if expect and target.kind and target.kind != expect:
+        article = "an" if expect[0] in "aeiou" else "a"
+        raise UnknownTarget(
+            f"{target.describe()} is a {target.kind}, but this needs "
+            f"{article} {expect}. In Onshape every tab has its own URL, so "
+            f"open the {expect} tab and copy the address bar again."
+        )
+    return target
 
 
 class Workspace:
@@ -239,14 +252,11 @@ class Workspace:
                     writable=parsed.document_id in self.writable_documents,
                 )
 
-        if expect and target.kind and target.kind != expect:
-            article = "an" if expect[0] in "aeiou" else "a"
-            raise UnknownTarget(
-                f"{target.describe()} is a {target.kind}, but this needs "
-                f"{article} {expect}. In Onshape every tab has its own URL, so "
-                f"open the {expect} tab and copy the address bar again."
-            )
-        return target
+        return check_kind(target, expect)
+
+    def has_name(self, name: str) -> bool:
+        """Whether `name` is one of robot.toml's own names."""
+        return bool(name) and name.strip().lower() in self._by_name
 
     def _suggestions(self) -> str:
         if not self._by_name:

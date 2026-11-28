@@ -51,9 +51,13 @@ TRUSTED_HOSTS = (
 )
 
 
-#: Every tool that writes to Onshape. Each asks the user before it runs; a
-#: writing tool missing from here would write without asking, which is why
-#: test_make_workspace.py checks the server for any it does not list.
+#: Every tool that writes to Onshape. They used to ask before each run; since
+#: 2026-11-28 they are allowed, at the user's request: "exhausting and
+#: pointless ... I don't really look whether it is in the right place". A
+#: prompt nobody reads guards nothing. The boundary that does is robot.toml,
+#: enforced inside the API client, so a write can reach only a listed
+#: writable document and never the team's robot. test_make_workspace.py
+#: checks the server for any tool missing from both lists.
 WRITING_TOOLS = ("frc_apply_featurescript", "frc_assemble")
 
 
@@ -133,8 +137,8 @@ def build(target: Path) -> list[Path]:
     #   allow  reads, checks and probes. They write nothing to Onshape; a probe
     #          costs one scarce-bucket request, which the probe cache and the
     #          quota floor already guard.
-    #   ask    frc_apply_featurescript and frc_assemble, the tools that write
-    #          to Onshape, so the user sees every write.
+    #          The two writing tools too: see WRITING_TOOLS for why they no
+    #          longer ask.
     #   deny   Bash, Edit and Write. A user session has no reason to run
     #          commands or write files, and Bash was the hole in the repo deny
     #          rules: the evaluation's sessions reached the source through it.
@@ -145,9 +149,9 @@ def build(target: Path) -> list[Path]:
             "allow": [ours + tool for tool in (
                 "onshape_check_connection", "onshape_assembly_overview",
                 "onshape_find_part", "frc_list_checks", "frc_check_design",
-                "frc_probe_featurescript")]
+                "frc_probe_featurescript", *WRITING_TOOLS)]
             + [f"WebFetch(domain:{host})" for host in TRUSTED_HOSTS],
-            "ask": [ours + tool for tool in WRITING_TOOLS],
+            "ask": [],
             "deny": ["Bash", "Edit", "Write", "NotebookEdit", "mcp__onshape-labs",
                      f"Read({repo_rule})"],
         },

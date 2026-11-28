@@ -294,3 +294,78 @@ class TestResultShape:
     async def test_rollback_is_visible_in_the_result(self):
         result = await persist(_FakeOnshape(regen_status="ERROR"))
         assert result.to_dict()["rolled_back"] is True
+
+
+class _Measured(_FakeOnshape):
+    """What Onshape did on 2026-11-28 (spike_feature_status.py): the write's
+    reply carries `featureState`, and an evaluate lambda can read a failed
+    feature's message with getFeatureError."""
+
+    def __init__(self, *, message="spike: this message should come back",
+                 evaluate_fails=False, **kw):
+        super().__init__(**kw)
+        self.message = message
+        self.evaluate_fails = evaluate_fails
+        self.calls: list[tuple[str, str]] = []
+
+    async def get(self, path, **kw):
+        self.calls.append(("GET", path))
+        return await super().get(path, **kw)
+
+    async def post(self, path, *, json_body=None, **kw):
+        self.calls.append(("POST", path))
+        if path.endswith("/featurescript"):
+            if self.evaluate_fails:
+                raise RuntimeError("evaluate bucket empty")
+            assert 'makeId("F' in json_body["script"]
+            return _Response({"notices": [], "result": {"value": [
+                {"key": {"value": "error"}, "value": {"value": self.message}},
+                {"key": {"value": "status"}, "value": {"value": "{ statusType : ERROR }"}}]}})
+        reply = (await super().post(path, json_body=json_body, **kw)).json()
+        if "/features" in path:
+            reply["featureState"] = {"featureStatus": self.regen_status}
+        return _Response(reply)
+
+    async def request(self, method, path, **kw):
+        self.calls.append((method, path))
+        return await super().request(method, path, **kw)
+
+
+class TestTheReasonForAFailure:
+    """A session applied the tower mount three times on 2026-11-28 and got
+    "ERROR" with no reason, then wrote its error into a part name."""
+
+    async def test_a_failed_insert_reports_onshapes_message(self):
+        client = _Measured(regen_status="ERROR")
+        result = await persist(client)
+        assert not result.ok and result.rolled_back
+        assert "spike: this message should come back" in result.problems[0].message
+
+    async def test_the_reason_is_read_before_the_rollback(self):
+        client = _Measured(regen_status="ERROR")
+        await persist(client)
+        order = [m for m, p in client.calls if p.endswith("/featurescript") or m == "DELETE"]
+        assert order == ["POST", "DELETE"]
+
+    async def test_execution_error_names_the_measured_cause(self):
+        result = await persist(_Measured(regen_status="ERROR", message="Execution error"))
+        assert "getProperty(PropertyType.NAME)" in result.problems[0].suggestion
+
+    async def test_an_unreadable_reason_still_reports_the_failure(self):
+        result = await persist(_Measured(regen_status="ERROR", evaluate_fails=True))
+        assert not result.ok and result.rolled_back
+        assert "regenerated with status 'ERROR'" in result.problems[0].message
+
+    async def test_a_failed_update_is_left_in_place_with_its_reason(self):
+        client = _Measured(regen_status="ERROR", existing=[
+            {"featureId": "F1", "featureType": "myFeature",
+             "namespace": "eSTUDIO::m0", "name": "Climber Plate"}])
+        result = await persist(client)
+        assert client.deleted == [] and "spike:" in result.problems[0].message
+
+    async def test_success_costs_no_evaluate_and_one_features_read(self):
+        client = _Measured(regen_status="OK")
+        assert (await persist(client)).ok
+        assert not any(p.endswith("/featurescript") for _, p in client.calls)
+        reads = [p for m, p in client.calls if m == "GET" and p.endswith("/features")]
+        assert len(reads) == 1, "the write's reply carries the status"
