@@ -245,6 +245,15 @@ class _FakeOnshape:
             self.features.append(feature)
         return _Response({"feature": feature, "featureState": {"featureStatus": "OK"}})
 
+    async def request(self, method, path, **_):
+        """DELETE .../instance/nodeid/{id}: measured 200 on 2026-11-28."""
+        assert method == "DELETE" and "/instance/nodeid/" in path, path
+        iid = path.rsplit("/", 1)[-1]
+        self.deleted = getattr(self, "deleted", []) + [iid]
+        self.instances = [i for i in self.instances if i["id"] != iid]
+        self.occurrences = {p: t for p, t in self.occurrences.items() if p[0] != iid}
+        return _Response({})
+
 
 def place(client, **kwargs):
     return asyncio.run(assemble(
@@ -290,8 +299,24 @@ class TestPlaceModules:
         out = place(robot)
         assert out["ok"] is False
         rows = out["placed"]["MK4i"]["placements"]
-        assert all(r["state"].startswith("NOT IN PLACE") for r in rows)
+        # This call inserted them, so this call removes them again
+        # (2026-11-28; it used to ask the user to delete them by hand).
+        assert all(r["state"].startswith("removed again") for r in rows)
+        assert sorted(robot.deleted) == ["MOD1", "MOD2", "MOD3", "MOD4"]
+        assert robot.instances == []
         assert not robot.features or not set(_members(robot)) & {"MOD1", "MOD2", "MOD3", "MOD4"}
+
+    def test_a_copy_that_was_there_before_is_reported_not_removed(self):
+        """Only what this call inserted is taken out again."""
+        robot = _FakeOnshape()
+        place(robot)
+        robot.collapse = True
+        for path in [p for p in robot.occurrences if len(p) > 1 and p[0] == "MOD1"]:
+            robot.occurrences[path] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+        out = place(robot)
+        states = [r["state"] for r in out["placed"]["MK4i"]["placements"]]
+        assert any(s.startswith("NOT IN PLACE: this copy was there before") for s in states)
+        assert not getattr(robot, "deleted", [])
 
     def test_an_unfit_module_is_refused_before_any_write(self):
         """A pattern the frame was not drilled for. Moving the module would not

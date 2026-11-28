@@ -58,7 +58,7 @@ TRUSTED_HOSTS = (
 #: enforced inside the API client, so a write can reach only a listed
 #: writable document and never the team's robot. test_make_workspace.py
 #: checks the server for any tool missing from both lists.
-WRITING_TOOLS = ("frc_apply_featurescript", "frc_assemble")
+WRITING_TOOLS = ("frc_apply_featurescript", "frc_assemble", "frc_remove")
 
 
 def python_executable() -> Path:

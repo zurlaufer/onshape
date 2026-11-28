@@ -958,3 +958,11 @@ Both had stopped a session before. No new tool; still 8.
 - **Writing tools no longer ask, at the user's request.** The user said the prompt was
   approved unread. The boundary is `robot.toml` in the client. The user's own document
   (`personal`) was added to it, as writable.
+- **`frc_remove`, the ninth tool, at the user's request: the copilot removes what it made.**
+  That means a feature whose code is in an "FRC Copilot" Feature Studio, or an instance in
+  its "Robot (copilot)" group. Anything else is refused by name. Removing an assembly
+  instance is 200 with Write; a tab is 403 (`scripts/spike_delete.py`), so tabs stay manual
+  and OAuth2Delete stays off. It is its own tool because removing is a different verb with
+  its own provenance rule, and fits neither the apply nor the assemble tool's arguments.
+  `frc_assemble` now removes a module copy it just inserted that fails the check, the way a
+  failed feature insert is rolled back.

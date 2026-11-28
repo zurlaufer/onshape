@@ -31,8 +31,9 @@ Windows venv path is hardcoded in `.mcp.json`; on macOS/Linux it is `.venv/bin/p
   no runtime guard — `check_no_print.py` enforces it. Scripts may print.
 - **Writes go to allowlisted scratch documents only.** Never a team's robot
   (`8d51b49e4b833c57f7d33bf0` is a real Citrus Circuits robot — read-only).
-- **Never grant `OAuth2Delete`.** Removing a feature is a write; the copilot
-  never needs Delete, whose blast radius is whole documents.
+- **Never grant `OAuth2Delete`.** Removing a feature or an assembly instance is
+  a write (measured 200); only a whole tab needs Delete (measured 403), and its
+  blast radius is whole documents. `frc_remove` lives within Write.
 - **Quota is metered per endpoint, not globally.** The FeatureScript evaluate
   bucket is **~100/day, shared**. It is the scarcest thing we call. Check before
   looping; `client.quota` reports it.

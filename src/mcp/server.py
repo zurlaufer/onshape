@@ -34,7 +34,7 @@ So the mitigation is discipline, not a safety net:
 
 TOOL BUDGET
 -----------
-Few tools (8 today; a judgement, not a cap: README), all FRC-specific. A new
+Few tools (9 today; a judgement, not a cap: README), all FRC-specific. A new
 capability goes into an existing tool when it fits one. No generic `onshape_api_call`
 passthrough — a wide surface costs context on every request and dissolves the
 scope boundary against Onshape's native AI.
@@ -114,6 +114,7 @@ from src.skills.assemble import (
     pick_studios,
     pick_tab,
 )
+from src.skills.remove import HISTORY_NOTE, TABS_NOTE, remove_features, remove_instances
 from src.skills.selections import (
     SELECTORS,
     SelectionError,
@@ -970,6 +971,89 @@ async def frc_assemble(
     left_out = sorted(set(tabs.values()) - {name for _, name in studios})
     if left_out:
         out["other_part_studios"] = left_out
+    out["api_requests_used"] = client.quota.requests_used - spent
+    out.update(_quota_note(client))
+    return json.dumps(out, indent=2)
+
+
+@mcp.tool
+async def frc_remove(where: str, names: list[str], preview: bool = False) -> str:
+    """Remove something the copilot made: a feature it applied, or a part or
+    module copy it put into an assembly.
+
+    Only what the copilot made. In a Part Studio, a feature whose code is in
+    an "FRC Copilot - ..." Feature Studio; in an assembly, an instance in the
+    "Robot (copilot)" group. Anything else is refused by name: a student's
+    own work is removed by hand or not at all. Onshape keeps every removal in
+    the document's history, so it can be restored there. A whole tab cannot
+    be removed: that needs Onshape's delete permission, which the copilot
+    does not hold.
+
+    A feature that later features built on is reported if they now fail.
+
+    Args:
+        where: The Part Studio or assembly: a tab name, a robot.toml name or
+            a URL. Writable documents only.
+        names: Exactly as `onshape_assembly_overview` lists them: feature
+            names in a Part Studio, instance names such as
+            "SDS MK4i Swerve Module, 10-32, Falcons <2>" in an assembly.
+        preview: Say what would be removed and what refused, changing nothing.
+    """
+    try:
+        target = await _resolve(where)
+        if not target.element_id:
+            raise WorkspaceError(
+                f"{where!r} names a document, not a tab. {TABS_NOTE}")
+        client = get_client()
+    except Exception as exc:  # noqa: BLE001
+        return _explain(exc)
+
+    if not client.write_policy.allows(target.document_id):
+        return json.dumps({
+            "ok": False, "stage": "write_safety", "api_requests_used": 0,
+            "error": str(client.write_policy.refuse(target.document_id))}, indent=2)
+    if target.wvm != "w":
+        return json.dumps({
+            "ok": False, "stage": "where", "api_requests_used": 0,
+            "error": "That link is a version, which cannot change. Copy the URL "
+                     "of the document's workspace (it has /w/ in it)."}, indent=2)
+    if not names:
+        return json.dumps({
+            "ok": False, "stage": "names", "api_requests_used": 0,
+            "error": "Name what to remove, as onshape_assembly_overview lists it."},
+            indent=2)
+
+    spent = client.quota.requests_used
+    base = f"d/{target.document_id}/w/{target.wvm_id}"
+    try:
+        elements = (await client.get(f"/documents/{base}/elements")).json()
+        kinds = {e.get("id"): e.get("elementType") for e in elements}
+        studios = {e.get("id"): e.get("name") for e in elements
+                   if e.get("elementType") == "FEATURESTUDIO"}
+        kind = kinds.get(target.element_id)
+        if kind == "PARTSTUDIO":
+            out = await remove_features(client, base=base, part_studio_id=target.element_id,
+                                        studios=studios, names=list(names), preview=preview)
+        elif kind == "ASSEMBLY":
+            out = await remove_instances(client, base=base, assembly_id=target.element_id,
+                                         names=list(names), preview=preview)
+        else:
+            return json.dumps({
+                "ok": False, "stage": "where", "api_requests_used": 1,
+                "error": (f"That tab is a {kind or 'tab that does not exist'}. Only "
+                          f"features in a Part Studio and instances in an assembly "
+                          f"can be removed. {TABS_NOTE}")}, indent=2)
+    except WriteRefused as exc:
+        return json.dumps({"ok": False, "stage": "write_safety",
+                           "error": str(exc)}, indent=2)
+    except Exception as exc:  # noqa: BLE001
+        return _explain(exc)
+
+    out = {"ok": not out.get("refused") and "warning" not in out,
+           "stage": "preview" if preview else "removed", **out,
+           "history": HISTORY_NOTE}
+    if out.get("feature_studios_left"):
+        out["tabs"] = TABS_NOTE
     out["api_requests_used"] = client.quota.requests_used - spent
     out.update(_quota_note(client))
     return json.dumps(out, indent=2)

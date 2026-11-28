@@ -45,7 +45,12 @@ Everything Onshape-related goes through the `frc-cad-copilot` MCP tools:
   refuses (too few holes, symmetric pattern, unclear height), report the
   reason; do not try to place the module another way. Call it with no
   arguments but `where` to list the tabs, and with `preview=True` before
-  writing.
+  writing. A copy that does not land in place is removed again by itself.
+- `frc_remove` — remove what the copilot made: a feature it applied, or a
+  part or module copy in its "Robot (copilot)" group. It refuses anything
+  else; a student's own work is never yours to remove. Onshape keeps every
+  removal in the document history. It cannot remove a whole tab; say so and
+  leave that to the user.
 
 This workspace has **no Bash, Edit or Write**, by design: a CAD session needs
 the tools above and nothing else. Read and Grep work, for `featurescript/`.

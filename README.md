@@ -126,7 +126,7 @@ request rather than refetching 1.09 MB.
 
 ### Two standing constraints
 
-**Few tools, all FRC-specific (8 today).** A new capability goes into an existing tool when
+**Few tools, all FRC-specific (9 today).** A new capability goes into an existing tool when
 it fits one, and gets its own only when it does not. Every tool is a description the model
 must choose between, a permission rule, and a surface to test; overlapping tools degrade
 selection. Token cost argued for a hard cap once, but Claude Code loads MCP tools on demand,

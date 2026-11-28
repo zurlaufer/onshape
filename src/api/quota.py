@@ -60,7 +60,9 @@ RATE_LIMIT_HEADER = "x-rate-limit-remaining"
 _ID_SEGMENT = re.compile(r"^[0-9a-f]{16,}$", re.IGNORECASE)
 
 #: Path words whose next segment is an id even when it does not look like one.
-_ID_FOLLOWS = frozenset({"featureid", "partid"})
+#: `nodeid` is an assembly instance (`MYgka5dON+bzlXF8v`), added with instance
+#: removal on 2026-11-28, when its first DELETE opened its own ledger entry.
+_ID_FOLLOWS = frozenset({"featureid", "partid", "nodeid"})
 
 #: Strip the `/api/vNN` prefix so a version bump does not orphan every bucket.
 _API_PREFIX = re.compile(r"^/api/v\d+", re.IGNORECASE)
