@@ -31,6 +31,7 @@ from urllib.parse import urlencode
 import httpx
 
 from .errors import (
+    OnshapeAllocationExhausted,
     OnshapeAuthError,
     OnshapeClientError,
     OnshapeConfigError,
@@ -484,6 +485,9 @@ class OnshapeApiClient:
         where = f"{method} {api_path}"
         if code == 429:
             raise OnshapeRateLimitError(f"Onshape rate-limited {where} (429).")
+        if code == 402:
+            raise OnshapeAllocationExhausted(
+                f"Onshape refused {where} with 402: the annual API allocation is used up.")
         if code >= 500:
             raise OnshapeServerError(f"Onshape returned {code} for {where}.")
         raise OnshapeClientError(f"Onshape returned {code} for {where}.")
