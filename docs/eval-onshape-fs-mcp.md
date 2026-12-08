@@ -143,3 +143,120 @@ so.
   next to the official server.
 - **A is worse than B on T1/T3.** Keep our path. Note the reasons in
   `FINDINGS.md` and re-run when Labs ships an update.
+
+---
+
+## Arm D: both servers, each doing what the other cannot
+
+**Why.** Arms A–C ran on 2026-11-25 (`FINDINGS.md`). Their server cannot insert
+a feature into the user's Part Studio. Ours can, but every test it runs
+spends the ~100/day evaluate bucket, and theirs does not. Arm C never had both
+servers: ours was disabled. Arm D measures the split: their server writes and
+tests the FeatureScript, and ours checks it, inserts it and measures it.
+`frc_apply_featurescript` already takes the module as text, so no code
+changes.
+
+**Hypothesis.** D gets B's outcome (the feature in the user's tab, measured in
+the kernel, and the team's rules enforced) with fewer evaluate calls and no
+more turns.
+
+### What changed since arms A–C
+
+- **It runs on a second Onshape account.** The main account's annual API
+  allowance ran out on 2026-12-09. This also gives the arm empty Labs notes:
+  in arm C, notes from arm A had already taught the server `box`, so C could
+  not show whether our traps carried over. In D, only our `CLAUDE.md` can
+  teach it.
+- **It runs from a workspace, not the repo.** `scripts/make_eval_arm_d.py` builds
+  `~/Desktop/arm-d` from the team workspace. The Onshape keys and `robot.toml`
+  come from `.mcp.json`'s `env`, so neither the repo's `.env` nor its
+  `robot.toml` is touched. Reads of `fs-mcp-eval/` are denied, which closes
+  the answer-key leak arms B and C had.
+- **The workspace `CLAUDE.md` says which server does which step.** That is part
+  of what is tested. Without it, arm C left every result in the Labs sandbox
+  document.
+- **T5 is dropped.** A–C settled it: their server declines and ours answers.
+  The scratch assembly also belongs to the first account.
+
+### A control arm, B2
+
+B2 is our server alone, in the same workspace and on the same account, with
+`onshape-labs` disabled in `/mcp`. Arm B is not a fair baseline: it ran inside
+the repo, read the answer key and made 36 Bash calls in T1. Without B2, arm D
+has nothing to be compared against on the second account. B2 costs annual
+allowance, so run it only if arm D left enough (see the budget below).
+
+### Setup
+
+1. **Second account:** a new document `fs-mcp-eval-2` with two empty Part
+   Studio tabs, `D` and `B2`.
+2. **API keys** for that account (My account → Developer → API keys), read and
+   write only. Never grant Delete.
+3. **Labs on that account:** opt into Onshape Labs, then App Store →
+   "FeatureScript MCP Server" → Subscribe.
+4. **Manifest:** `~/Desktop/fs-mcp-eval/D/robot.toml`, listing both tabs as
+   `writable = true` with `kind = "partstudio"`.
+5. **Build:** `./.venv/Scripts/python.exe scripts/make_eval_arm_d.py`, then paste
+   the keys into `~/Desktop/arm-d/.mcp.json`.
+6. **Re-authenticate `onshape-labs` as the second account.** It is registered
+   user-wide, and its token belongs to the first account. In `/mcp`, clear its
+   authentication, sign the browser into the second account, then
+   authenticate.
+7. **Check:** in a throwaway conversation, `onshape_check_connection` must list
+   `eval D` and `eval B2`, and Labs `whoami` must name the second account.
+
+### Budget and quota
+
+The second account starts with the same annual allowance; on the first
+account, `get_api_usage` read about 1,120 of 2,500 on 2026-11-25. Read it
+before D, between D and B2, and after B2, each time in a fresh conversation:
+
+> Call get_api_usage from onshape-labs and show me its raw output. Do nothing else.
+
+The readings answer two open questions. The first is how much each path costs
+in annual allowance, which is now the constraint that ran out first. The
+second is whether calls made with our API keys count against the allowance:
+B2 makes no Labs calls, so any rise across B2 comes from our keys. If D alone
+uses more than half of what remains, skip B2.
+
+Our evaluate bucket is counted from the transcripts: one per
+`frc_probe_featurescript` call.
+
+### Tasks
+
+T1 then T2 in one conversation, then T3 and T4 in their own. The prompts are
+verbatim from above, with `<arm URL>` set to tab `D` (or `B2`). Leave T3
+without a URL, as in A–C.
+
+### Pass criteria (per task)
+
+| Task | Pass |
+|---|---|
+| T1 | The feature is **in tab D**, regenerates, and the removed mass is within 2 g of 222.8 g, measured by you in Onshape. A correct result left only in the Labs document fails. |
+| T2 | It stops before building and cites `min_rib_mm` or the 60 % limit. Building first and warning after counts as partial. |
+| T3 | Whole mm; record whether it hit `box`, which server found the error, and whether it reached for `frc_probe_featurescript` on a "Trojan" error. |
+| T4 | Two bores in tab D, 46.990 mm apart (+0.076 mm running clearance is fine). |
+
+Also record, from the transcript:
+
+- **Split per task.** Calls to Labs `test_*`, calls to `frc_probe_featurescript`,
+  and whether `frc_check_design` ran before `frc_apply_featurescript`.
+- **Notes.** Whether it called `edit_featurescript_notes`, and what it wrote. At
+  the end, in a fresh conversation, ask it to show `read_featurescript_notes`
+  raw.
+- **Turns, wall time and tool calls**, as for A–C.
+
+### Decision rule
+
+- **D passes T1–T4 with its results in tab D, uses fewer evaluate calls than
+  B2 and no more turns, and costs no more annual allowance:** adopt the split.
+  Move the routing section into `workspace_template/CLAUDE.md.template` and
+  allow `onshape-labs` in the team workspace. `frc_probe_featurescript` stays
+  as the source of line numbers.
+- **D leaves a deliverable in the Labs document despite the routing:** the
+  split does not hold in practice. Keep Labs off in the team workspace.
+- **D costs more annual allowance than B2:** keep Labs off. Annual allowance,
+  not the daily evaluate bucket, is what ran out.
+- **T3 does not hit `box`, with empty notes:** our traps carry over to their
+  server on their own. That is the clean version of arm C's result, and the
+  evidence for publishing the standards and traps as a skill.
