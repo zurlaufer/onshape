@@ -24,6 +24,7 @@ __all__ = [
     "OnshapeTimeoutError",
     "OnshapeServerError",
     "OnshapeClientError",
+    "OnshapeAllocationExhausted",
 ]
 
 
@@ -96,6 +97,26 @@ class OnshapeServerError(OnshapeError):
     """Onshape returned 5xx and retries did not clear it."""
 
     advice = "This is Onshape's side, not ours. Check status.onshape.com."
+
+
+class OnshapeAllocationExhausted(OnshapeError):
+    """Onshape returned 402: the account's annual API allocation is used up.
+
+    Measured 2026-12-03, mid-session: every request, even GET /documents,
+    came back 402. Onshape's limits page says so in as many words: "Once the
+    annual API call limit is reached, subsequent API requests are rejected
+    with a 402 Response Code" (2,500 calls a year for Free, Standard and EDU
+    Student; only 2xx and 3xx count). The old advice, "check the ids", sent
+    a session looking for a wrong URL. Waiting a day does not help either.
+    """
+
+    advice = (
+        "Onshape's annual API allocation for this account is used up, so every "
+        "request is refused until the allocation period renews or more calls are "
+        "bought. Nothing in the document was changed by the refused request. The "
+        "account owner sees usage under My Account (or Company/Classroom "
+        "settings) > Developer. https://onshape-public.github.io/docs/auth/limits"
+    )
 
 
 class OnshapeClientError(OnshapeError):

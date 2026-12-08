@@ -276,6 +276,7 @@ async def assemble(client, *, document_id: str, workspace_id: str, assembly_id: 
                     "documentId": document_id, "elementId": plan.element_id,
                     "partId": part_id})
 
+    fresh_ids: set[str] = set()
     if any(len(m.present) < len(m.placements) for m in modules):
         known = {i["id"] for i in before.get("rootAssembly", {}).get("instances", [])}
         for plan in modules:
@@ -298,6 +299,7 @@ async def assemble(client, *, document_id: str, workspace_id: str, assembly_id: 
                     "transform": plan.placements[index].transform(),
                     "isRelative": True})
                 plan.present[index] = iid
+                fresh_ids.add(iid)
 
     definition, after = await _read(client, base, assembly_id, document_id)
     ours = {(p.element_id, pid) for p in plans for pid in p.parts}
@@ -316,9 +318,20 @@ async def assemble(client, *, document_id: str, workspace_id: str, assembly_id: 
             rows[index].update({k: v for k, v in check.items() if k != "in_place"})
             if check["in_place"]:
                 placed_ok.add(iid)
+            elif iid in fresh_ids:
+                # This call inserted it, so this call takes it out again, the
+                # way a failed feature insert is rolled back. It used to say
+                # "delete this instance by hand" (removal measured 200 with a
+                # Write-scoped key, 2026-11-28).
+                await client.request(
+                    "DELETE", f"{target}/instance/nodeid/{quote(iid, safe='+')}")
+                broken.add(iid)
+                rows[index]["state"] = "removed again: it did not land in place"
+                not_in_place.append(f"{plan.module_name} at {rows[index]['at_mm']}")
             else:
                 broken.add(iid)
-                rows[index]["state"] = "NOT IN PLACE: delete this instance by hand"
+                rows[index]["state"] = ("NOT IN PLACE: this copy was there before; "
+                                        "delete it by hand")
                 not_in_place.append(f"{plan.module_name} at {rows[index]['at_mm']}")
     if not_in_place:
         out["not_in_place"] = not_in_place

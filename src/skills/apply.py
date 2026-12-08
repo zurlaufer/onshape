@@ -290,6 +290,54 @@ async def probe_body(
     return ProbeResult(ok=ok, problems=problems, value=value)
 
 
+#: Reads a failed feature's own message. Measured 2026-11-28 in the scratch
+#: Part Studio: a feature throwing regenError("spike: this message should come
+#: back") regenerated as ERROR, the POST reply carried only the status, and
+#: this lambda returned the message word for word (statusEnum CUSTOM_ERROR).
+_REASON_LAMBDA = """function(context is Context, queries)
+{
+    var id = makeId("%s");
+    return { "error" : toString(getFeatureError(context, id)),
+             "status" : toString(getFeatureStatus(context, id)) };
+}"""
+
+#: Measured the same day: inside a feature, getProperty(NAME) threw
+#: "Execution error" on all 8 parts of a Part Studio, while evBox3d worked on
+#: all 8, and the same call works in a probe. That is what failed the robot
+#: session's tower mount three times.
+_EXECUTION_ERROR_HINT = (
+    " \"Execution error\" is a call that threw. One measured cause: reading a "
+    "part's name with getProperty(PropertyType.NAME) inside a feature throws, "
+    "although it works in a probe. Find parts by geometry (evBox3d) or with "
+    "qCreatedBy instead.")
+
+
+async def _regen_reason(client: OnshapeApiClient, *, document_id: str,
+                        workspace_id: str, part_studio_id: str,
+                        feature_id: str) -> str | None:
+    """Onshape's message for a feature that failed, or None if unreadable.
+
+    One request from the ~100/day evaluate bucket, spent only on a failure,
+    which is when a session needs it most. Never raises: the failure being
+    reported matters more than the reason for it.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9_]+", feature_id or ""):
+        return None
+    try:
+        result = await probe_body(client, _REASON_LAMBDA % feature_id,
+                                  document_id=document_id, workspace_id=workspace_id,
+                                  part_studio_id=part_studio_id)
+    except Exception:  # noqa: BLE001 - best effort, see above
+        logger.exception("could not read the failed feature's message")
+        return None
+    value = result.value if result.ok and isinstance(result.value, dict) else {}
+    error = str(value.get("error") or "")
+    if error and error != "undefined":
+        return error
+    status = str(value.get("status") or "")
+    return status if status and status != "undefined" else None
+
+
 async def apply_module(
     client: OnshapeApiClient,
     module: str,
@@ -421,10 +469,11 @@ async def persist_feature(
         silently deleting a student's work to tidy up an error is worse than the
         error. The failure is reported instead.
 
-    Costs about 11 requests, measured 2026-11-25. Two of them are
-    `GET .../features`, a bucket that reported only ~94 remaining, so this is
-    not free to loop. It uses no evaluate requests. Write safety is enforced
-    in the client.
+    Costs about 10 requests, measured 2026-11-25. One is `GET .../features`,
+    a bucket that reported only ~94 remaining, so this is not free to loop.
+    (It was two until 2026-11-28; the write's reply carries the status.) A
+    feature that regenerates as ERROR costs one evaluate request more, to
+    read Onshape's reason. Write safety is enforced in the client.
 
     A feature with a REQUIRED query parameter (a face to pocket) must be given
     its selection in `parameters`. With the selection empty, even a feature
@@ -518,20 +567,25 @@ async def persist_feature(
                 feature_type=feature_type, namespace=namespace)
 
     if already is None:
-        created = await client.post(
-            f"{part_studio}/features", json_body={"feature": payload})
-        feature_id = created.json().get("feature", {}).get("featureId")
+        reply = (await client.post(
+            f"{part_studio}/features", json_body={"feature": payload})).json()
+        feature_id = reply.get("feature", {}).get("featureId")
         updated = False
     else:
         feature_id = already["featureId"]
         payload["featureId"] = feature_id
-        await client.post(f"{part_studio}/features/featureid/{feature_id}",
-                          json_body={"feature": payload})
+        reply = (await client.post(f"{part_studio}/features/featureid/{feature_id}",
+                                   json_body={"feature": payload})).json()
         updated = True
 
-    states = (await client.get(f"{part_studio}/features")).json()
-    status = (states.get("featureStates") or {}).get(
-        feature_id, {}).get("featureStatus")
+    # The reply already carries the regenerated status (measured 2026-11-28:
+    # OK, WARNING and ERROR all arrived in `featureState`), which saves a read
+    # from the ~94/day features bucket. Read it only if the reply lacks it.
+    status = (reply.get("featureState") or {}).get("featureStatus")
+    if status is None:
+        states = (await client.get(f"{part_studio}/features")).json()
+        status = (states.get("featureStates") or {}).get(
+            feature_id, {}).get("featureStatus")
 
     # INFO and WARNING are a feature that built and has something to say:
     # reportFeatureInfo / reportFeatureWarning set them. The pocket template
@@ -555,13 +609,25 @@ async def persist_feature(
                              updated=updated, kept_selections=kept,
                              status=status)
 
-    trouble = [Problem(
-        Severity.ERROR,
-        f"The feature was accepted but regenerated with status {status!r}. "
-        f"The module compiles; the failure is in what it was asked to operate "
-        f"on.",
-        suggestion="Run the probe on the body for a diagnostic with a line "
-                   "number, or check that the geometry it selects exists.")]
+    # Why it failed, read before anything is rolled back. Without this the
+    # tool said only "ERROR", and a session spent three writes and then wrote
+    # its error into a part's name to read it back (2026-11-28).
+    reason = await _regen_reason(client, document_id=document_id,
+                                 workspace_id=workspace_id,
+                                 part_studio_id=part_studio_id,
+                                 feature_id=feature_id or "")
+    if reason:
+        message = (f"The feature compiled but regenerated as {status}: "
+                   f"{reason}")
+        suggestion = ("This is Onshape's own message for the feature."
+                      + (_EXECUTION_ERROR_HINT if "Execution error" in reason else ""))
+    else:
+        message = (f"The feature was accepted but regenerated with status "
+                   f"{status!r}. The module compiles; the failure is in what "
+                   f"it was asked to operate on.")
+        suggestion = ("Run the probe on the body for a diagnostic with a line "
+                      "number, or check that the geometry it selects exists.")
+    trouble = [Problem(Severity.ERROR, message, suggestion=suggestion)]
 
     if updated:
         trouble.append(Problem(

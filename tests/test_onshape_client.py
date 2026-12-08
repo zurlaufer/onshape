@@ -214,6 +214,20 @@ class TestRetryPolicy:
         assert route.call_count == 1
 
     @respx.mock
+    async def test_402_says_the_annual_allocation_is_used_up(self):
+        """2026-12-03: every request came back 402, and the advice said to
+        check the ids. Onshape's limits page: 402 is the annual allocation."""
+        from src.api.errors import OnshapeAllocationExhausted
+        route = respx.get("https://cad.onshape.com").mock(
+            return_value=httpx.Response(402))
+        async with make_client() as client:
+            with pytest.raises(OnshapeAllocationExhausted) as caught:
+                await client.get("/documents")
+        assert route.call_count == 1, "retrying a 402 cannot help"
+        assert "annual API allocation" in caught.value.explain()
+        assert "ids" not in caught.value.explain()
+
+    @respx.mock
     async def test_5xx_on_a_get_is_retried_then_surfaces(self):
         route = respx.get("https://cad.onshape.com").mock(
             return_value=httpx.Response(503))

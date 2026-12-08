@@ -180,7 +180,12 @@ class TestStaleServer:
         monkeypatch.setattr(server, "get_client", lambda: Client())
         monkeypatch.setattr(server, "_source_stamp", lambda: server._LOADED_STAMP + 60)
         payload = json.loads(await server.onshape_check_connection())
-        assert "NEW CONVERSATION" in payload["STALE_SERVER"]
+        notice = payload["server_update"]
+        assert "new conversation" in notice
+        # Information, not an order: the old wording stopped two sessions
+        # whose work needed nothing new (FINDINGS 2026-11-28).
+        assert "carry on" in notice
+        assert "STALE_SERVER" not in payload
 
     async def test_current_code_says_nothing(self, monkeypatch):
         class Client:
@@ -193,7 +198,7 @@ class TestStaleServer:
         monkeypatch.setattr(server, "get_client", lambda: Client())
         monkeypatch.setattr(server, "_source_stamp", lambda: server._LOADED_STAMP)
         payload = json.loads(await server.onshape_check_connection())
-        assert "STALE_SERVER" not in payload
+        assert "server_update" not in payload
 
 
 class TestWriteSafetyAtTheToolSurface:
@@ -307,13 +312,13 @@ class TestWhereResolution:
                      "queries": [{}]}) == "1 selection"
         assert read({"btType": "BTMParameterBoolean-144", "value": True}) is True
 
-    def test_a_document_without_a_tab_is_refused_with_advice(self):
+    async def test_a_document_without_a_tab_is_refused_with_advice(self):
         empty = Workspace([Target(document_id=CITRUS, wvm_id="w" * 24,
                                   name="robot", kind=None)])
         original, server._workspace = server._workspace, empty
         try:
             with pytest.raises(Exception, match="names a document but not a tab"):
-                server._resolve("robot", expect="assembly")
+                await server._resolve("robot", expect="assembly")
         finally:
             server._workspace = original
 
