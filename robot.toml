@@ -72,6 +72,16 @@ url = "https://cad.onshape.com/documents/334fc420dfb544c0223f0dcb/w/cce23ac203b8
 kind = "partstudio"
 writable = true
 
+# The user's own document, for things that are not FRC (a shelf trash can
+# printed on a P1S, 2026-11-27). Added at the user's request on 2026-11-28.
+# Not a team's robot, so writable. `kind` is left out: the tab's type was not
+# checked, and a wrong kind would refuse a correct request.
+
+[[target]]
+name = "personal"
+url = "https://cad.onshape.com/documents/ff482baef3e16b9f12ad9d35/w/28a47fd33e215ebe16f1ec94/e/a4ca7b9b01e4aa24473d84dc"
+writable = true
+
 # The climber gearbox, built 2026-08-09. Its Feature Studio source must never
 # be restored: the inserted feature is pinned to the microversion that defined
 # it, and restoring strands it in ERROR permanently.
