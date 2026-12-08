@@ -108,15 +108,21 @@ async def ensure_feature_studio(
     document_id: str,
     workspace_id: str,
     name: str = COPILOT_STUDIO_NAME,
+    elements: list | None = None,
 ) -> str:
     """The element id of a Feature Studio with this name, creating it if absent.
+
+    `elements` is the document's tab list when the caller has just read it,
+    which saves reading it again.
 
     Lets callers name a Part Studio and nothing else: the studio that holds the
     generated source is an implementation detail, and asking a student for a
     second element id is asking for the two to be mismatched.
     """
     base = f"/documents/d/{document_id}/w/{workspace_id}/elements"
-    for element in (await client.get(base)).json():
+    if elements is None:
+        elements = (await client.get(base)).json()
+    for element in elements:
         if element.get("name") == name and element.get("elementType") == "FEATURESTUDIO":
             return element["id"]
 
@@ -346,6 +352,7 @@ async def apply_module(
     workspace_id: str,
     feature_studio_id: str,
     restore: bool = True,
+    specs_out: dict | None = None,
 ) -> tuple[bool, list[Problem]]:
     """Layer 6: write the module to a Feature Studio and confirm it compiled.
 
@@ -358,15 +365,20 @@ async def apply_module(
     to, and strands it in ERROR permanently — `persist_feature` exists because
     of that, and passes `restore=False`.
 
-    Returns (compiled, problems). Costs 3-4 requests. Write safety is enforced
+    Returns (compiled, problems). Costs 3 requests (4 with restore). Write safety is enforced
     inside the client, so there is nothing to check here.
     """
     base = f"/featurestudios/d/{document_id}/w/{workspace_id}/e/{feature_studio_id}"
     original = (await client.get(base)).json()
     previous_source = original.get("contents", "")
 
-    async def write(source: str) -> None:
-        current = (await client.get(base)).json()
+    async def write(source: str, current: dict | None = None) -> None:
+        # The first write reuses the read just above: nothing happens between
+        # the two, and the second read was one request per write for the same
+        # microversion (2026-12-09). The restore reads afresh, because the
+        # first write has moved the microversion by then.
+        if current is None:
+            current = (await client.get(base)).json()
         await client.post(base, json_body={
             "contents": source,
             "serializationVersion": current.get("serializationVersion"),
@@ -374,8 +386,10 @@ async def apply_module(
         })
 
     try:
-        await write(module)
+        await write(module, original)
         specs = (await client.get(f"{base}/featurespecs")).json()
+        if specs_out is not None:
+            specs_out.update(specs)
         count = len(specs.get("featureSpecs") or [])
         if count:
             logger.info("module compiled: %d feature spec(s)", count)
@@ -469,9 +483,10 @@ async def persist_feature(
         silently deleting a student's work to tidy up an error is worse than the
         error. The failure is reported instead.
 
-    Costs about 10 requests, measured 2026-11-25. One is `GET .../features`,
-    a bucket that reported only ~94 remaining, so this is not free to loop.
-    (It was two until 2026-11-28; the write's reply carries the status.) A
+    Costs 6 requests (7 with a selection, +1 for a new studio), against the
+    annual allocation. Measured at 9.5 on average before 2026-12-09, when two
+    duplicate reads were dropped; it was ~10 on 2026-11-25. One is
+    `GET .../features`, a bucket that reported only ~94/day. A
     feature that regenerates as ERROR costs one evaluate request more, to
     read Onshape's reason. Write safety is enforced in the client.
 
@@ -480,19 +495,20 @@ async def persist_feature(
     whose body does nothing regenerates as ERROR and is rolled back (measured
     2026-11-25). `src/skills/selections.py` builds that parameter.
     """
+    specs: dict = {}
     compiled, problems = await apply_module(
         client, module,
         document_id=document_id,
         workspace_id=workspace_id,
         feature_studio_id=feature_studio_id,
         restore=False,  # deliberate: see above
+        specs_out=specs,
     )
     if not compiled:
         return PersistResult(ok=False, problems=problems)
 
-    specs = (await client.get(
-        f"/featurestudios/d/{document_id}/w/{workspace_id}"
-        f"/e/{feature_studio_id}/featurespecs")).json()
+    # The compile check above read these already, for the microversion just
+    # written: reading them again was one request per write (2026-12-09).
     spec = (specs.get("featureSpecs") or [{}])[0]
     feature_type = spec.get("featureType")
     namespace = spec.get("namespace")

@@ -62,20 +62,20 @@ DOCUMENT = Target(document_id=DOC, wvm_id=W, element_id=BIN, name="personal",
 class TestTheTab:
     async def test_a_missing_tab_is_made_in_the_same_document(self):
         client = _Doc()
-        target, report = await part_studio_tab(client, DOCUMENT, "Book Stand", create=True)
+        target, report, _ = await part_studio_tab(client, DOCUMENT, "Book Stand", create=True)
         assert client.posts == [(f"/partstudios/d/{DOC}/w/{W}", {"name": "Book Stand"})]
         assert (target.document_id, target.element_id, target.kind) == (DOC, NEW, "partstudio")
         assert report == {"name": "Book Stand", "created": True}
 
     async def test_an_existing_part_studio_is_reused_not_duplicated(self):
         client = _Doc(tabs=[{"id": NEW, "name": "book stand", "elementType": "PARTSTUDIO"}])
-        target, report = await part_studio_tab(client, DOCUMENT, "Book Stand", create=True)
+        target, report, _ = await part_studio_tab(client, DOCUMENT, "Book Stand", create=True)
         assert client.posts == [] and target.element_id == NEW
         assert report["created"] is False
 
     async def test_a_preview_never_makes_the_tab(self):
         client = _Doc()
-        target, report = await part_studio_tab(client, DOCUMENT, "Book Stand", create=False)
+        target, report, _ = await part_studio_tab(client, DOCUMENT, "Book Stand", create=False)
         assert target is None and report["would_create"] and client.posts == []
 
     async def test_a_same_named_tab_of_another_kind_is_refused(self):
@@ -104,7 +104,8 @@ class TestThroughTheTool:
         monkeypatch.setattr(server, "_workspace", Workspace([DOCUMENT]))
         monkeypatch.setattr(server, "get_client", lambda: self.client)
 
-        async def studio(client, *, document_id, workspace_id, name):
+        async def studio(client, *, document_id, workspace_id, name, elements=None):
+            self.persisted["elements_reused"] = elements is not None
             self.persisted["studio_name"] = name
             return "S" * 24
 
@@ -128,6 +129,7 @@ class TestThroughTheTool:
         assert out["tab"]["url"].endswith(f"/e/{NEW}")
         assert self.persisted["part_studio_id"] == NEW
         assert self.persisted["studio_name"].endswith(f"[{NEW[:8]}]")
+        assert self.persisted["elements_reused"], "the tab list was read once"
 
     async def test_a_preview_reports_the_tab_it_would_make(self):
         out = json.loads(await server.frc_apply_featurescript(

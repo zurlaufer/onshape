@@ -19,4 +19,11 @@ TEMPLATES: dict[str, Template] = {
     for t in (TubeHolePattern(), GearboxBorePattern(), PlatePocketPattern())
 }
 
-__all__ = ["TEMPLATES", "Problem", "Severity", "Template", "TemplateError"]
+#: Feature types whose module carries a "// Defaults:" line, which
+#: onshape_assembly_overview reads back as `generated_with`. Only these are
+#: worth opening a Feature Studio for (one request each). tests/test_templates
+#: fails if a template starts writing that line without being listed here.
+TYPES_WITH_DEFAULTS = frozenset({"frcPlatePocketPattern"})
+
+__all__ = ["TEMPLATES", "TYPES_WITH_DEFAULTS", "Problem", "Severity", "Template",
+           "TemplateError"]

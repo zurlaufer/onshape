@@ -106,7 +106,7 @@ class TabIndex:
 
 
 async def part_studio_tab(client, document: Target, name: str, *,
-                          create: bool) -> tuple[Target | None, dict]:
+                          create: bool) -> tuple[Target | None, dict, list]:
     """The Part Studio tab called `name` in `document`, made if it is missing.
 
     WHY. Sessions had no way to start a design in a tab of its own: the book
@@ -123,8 +123,9 @@ async def part_studio_tab(client, document: Target, name: str, *,
     request returned 402 (FINDINGS 2026-12-03). The first live use confirms
     it; a reply without an `id` is reported, not guessed.
 
-    Returns (target, report). With `create=False` and no such tab, the target
-    is None and the report says the tab would be made.
+    Returns (target, report, tabs read). With `create=False` and no such tab,
+    the target is None and the report says the tab would be made. The tab
+    list is handed back so the write does not read it a second time.
     """
     base = f"d/{document.document_id}/w/{document.wvm_id}"
     elements = (await client.get(f"/documents/{base}/elements")).json() or []
@@ -144,7 +145,7 @@ async def part_studio_tab(client, document: Target, name: str, *,
                 f"Choose another name.")
         element_id, created = tab.get("id"), False
     elif not create:
-        return None, {"name": name.strip(), "would_create": True}
+        return None, {"name": name.strip(), "would_create": True}, elements
     else:
         reply = (await client.post(f"/partstudios/{base}",
                                    json_body={"name": name.strip()})).json() or {}
@@ -157,4 +158,4 @@ async def part_studio_tab(client, document: Target, name: str, *,
     target = Target(document_id=document.document_id, wvm_id=document.wvm_id,
                     wvm=document.wvm, element_id=element_id, kind="partstudio",
                     name=name.strip(), writable=document.writable)
-    return target, {"name": name.strip(), "created": created}
+    return target, {"name": name.strip(), "created": created}, elements

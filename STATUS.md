@@ -987,3 +987,19 @@ mirrors the assembly endpoint measured 2026-11-27. It was written while every re
 402, so the first live use confirms it. A reply without an id is reported, not guessed.
 `requirements.txt` now caps fastmcp below 4. Rebuilding the venv on 12-09 would otherwise have
 pulled 4.x, which this server was never measured on.
+
+**2026-12-09: fewer requests per action, with no answer read less often than it can change.**
+Option 4 of the allocation review. Only requests whose answer was already in hand were
+dropped:
+- **A write reads its Feature Studio once,** not twice; the second read came milliseconds
+  later, for the same microversion.
+- **The featurespecs from the compile check are reused** instead of read again.
+- **A write with `tab` reuses the tab list** it just read.
+- **The overview opens a Feature Studio only for template types that write a `// Defaults:`
+  line** (`TYPES_WITH_DEFAULTS`, guarded by a test). Session-written modules never carry it,
+  and the Intake tab spent three reads on them per overview.
+
+A write is 6 requests (was 8, 9.5 on average with selections and new studios). A preview is
+6 (was 7), and an overview of the Intake tab 4 (was 7). Not done, on purpose: caching between
+calls, and folding the read-back into the write. Both save more, but either can return
+something older than Onshape holds.

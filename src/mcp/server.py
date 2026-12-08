@@ -126,7 +126,7 @@ from src.skills.selections import (
     resolve_face,
     value_parameter,
 )
-from src.skills.templates import TEMPLATES
+from src.skills.templates import TEMPLATES, TYPES_WITH_DEFAULTS
 from src.skills.validate import drop_symbol_hints, validate_params, validate_source
 
 logging.basicConfig(
@@ -513,10 +513,14 @@ async def _partstudio_overview(client, target: Target, studios: dict) -> str:
 
     # For a feature the copilot generated, the values it was generated with,
     # including what is baked in rather than exposed (the pocket grid). Read
-    # from the "// Defaults:" line of its module. One cheap read per studio.
+    # from the "// Defaults:" line of its module. One read per studio, so
+    # only for a template that writes that line: the Intake tab spent three
+    # reads on every overview opening session-written modules that never
+    # carry it (2026-12-09).
     for row, feature in zip(features, data.get("features", [])):
         studio = str(feature.get("namespace", "")).split("::")[0][1:]
-        if "applied_by_copilot_from" in row and studio:
+        if ("applied_by_copilot_from" in row and studio
+                and feature.get("featureType") in TYPES_WITH_DEFAULTS):
             source = (await client.get(
                 f"/featurestudios/d/{target.document_id}/{target.wvm}/"
                 f"{target.wvm_id}/e/{studio}")).json().get("contents", "")
@@ -792,11 +796,12 @@ async def frc_apply_featurescript(
     chosen: dict[str, str] = {}
     parameters: list[dict] = [value_parameter(pid, v) for pid, v in values.items()]
     tab_report: dict | None = None
+    elements: list | None = None
     try:
         if tab:
             # A preview never makes the tab; it only compiles the module.
-            found, tab_report = await part_studio_tab(client, target, tab,
-                                                      create=not preview)
+            found, tab_report, elements = await part_studio_tab(
+                client, target, tab, create=not preview)
             if found is not None:
                 target = found
                 tab_report["url"] = (f"{client.base_url}/documents/{target.document_id}"
@@ -823,7 +828,8 @@ async def frc_apply_featurescript(
         studio_id = await ensure_feature_studio(
             client, document_id=target.document_id, workspace_id=target.wvm_id,
             name=(PREVIEW_STUDIO_NAME if preview
-                  else studio_name_for(feature_name, target.element_id or "")))
+                  else studio_name_for(feature_name, target.element_id or "")),
+            elements=elements)
 
         if preview:
             compiled, problems = await apply_module(
