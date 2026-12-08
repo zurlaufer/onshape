@@ -109,8 +109,9 @@ Each phase ends with something checked, not with code written.
 
 **2. A private OAuth app, live.**
 - Register the app (redirect `http://localhost:<port>`, scopes Read and
-  Write) under a stable owner account. The team's account fits; a student's
-  personal one does not.
+  Write) under the developer's own account. The developer is a graduate of
+  the team, building this independently (2026-12-09), so the app is theirs.
+  Teams are its users, including the developer's former team.
 - One sign-in, then a short live script: read, probe, one write into scratch,
   read back. Every call here counts against the owner, so it is a script of a
   few dozen requests, not sessions.
@@ -119,8 +120,9 @@ Each phase ends with something checked, not with code written.
 **3. Store entry and beta.**
 - Store entry: description, screenshots, a support contact (an email, or the
   repo's issues), and a short install guide in Hebrew and English.
-- Beta with at least 5 testers, as Onshape recommends: team members, each
-  signing in with their own account. Each beta session is reviewed with
+- Beta with at least 5 testers, as Onshape recommends: students from FRC
+  teams, the developer's former team among them, each signing in with their
+  own account. Each beta session is reviewed with
   `session-review`, as now.
 - **Done when:** 5 testers have each completed a real task, and FINDINGS has
   the results.
@@ -136,8 +138,9 @@ Each phase ends with something checked, not with code written.
 
 **5. Keep it alive.**
 - "Failure to respond to customer tickets in a reasonable time will result in
-  your app being removed." Someone must own the support inbox. Team turnover
-  each year makes this a real risk: name an owner every season.
+  your app being removed." The support inbox is the developer's. Being one
+  person is the risk to plan for: say in the store entry how long a reply
+  may take.
 
 ## Risks
 
@@ -149,5 +152,5 @@ Each phase ends with something checked, not with code written.
 - **Public means public.** Anyone on Onshape could install it. Writes still
   need a `robot.toml` that lists the document. A stranger's install writes
   nowhere until they make their own, but the README must say so plainly.
-- **Support is a commitment.** It outlives the student who built it.
+- **Support is a commitment,** and it rests on one developer.
 - **The timeline is Onshape's.** Phases 0 and 4 wait on them.
