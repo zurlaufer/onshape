@@ -92,7 +92,7 @@ from src.context.cache import AssemblyCache
 from src.context.graph import AssemblyGraph
 from src.context.queries import (MAX_RESPONSE_BYTES, assembly_overview,
                                   find_parts, fit_response)
-from src.context.tabs import TabIndex
+from src.context.tabs import TabIndex, part_studio_tab
 from src.context.workspace import Target, UnknownTarget, Workspace, WorkspaceError
 from src.skills.apply import (
     COPILOT_STUDIO_NAME,
@@ -697,6 +697,7 @@ async def frc_apply_featurescript(
     preview: bool = False,
     selections: dict[str, str] | None = None,
     values: dict[str, str | int | float | bool] | None = None,
+    tab: str | None = None,
 ) -> str:
     """Add a custom feature to a Part Studio, and leave it there.
 
@@ -717,8 +718,14 @@ async def frc_apply_featurescript(
     Only documents marked writable in robot.toml can be written to, and that is
     enforced inside the API client rather than here.
 
+    A new design can get a tab of its own: pass `tab`, and the feature goes
+    into the Part Studio of that name in the same document, which is made if
+    it is missing. Do not ask the user to open a tab for you.
+
     Args:
-        where: The Part Studio the feature should appear in.
+        where: The Part Studio the feature should appear in. With `tab`, any
+            tab of the document (or the document's URL): it only says which
+            document.
         module: Full Feature Studio source.
         feature_name: What the feature is called in the tree, e.g.
             "Climber Gearbox Plate".
@@ -734,9 +741,12 @@ async def frc_apply_featurescript(
             defaults for an API insert, so an insert needs every one. On an
             update, give only what changes; the rest is kept. frc_check_design
             returns the right `selections` and `values` under `apply_with`.
+        tab: A Part Studio, by name, in the document of `where`, e.g.
+            "Book Stand": used if it exists, made if not. For a design that
+            should not share a tab with others.
     """
     try:
-        target = await _resolve(where, expect="partstudio")
+        target = await _resolve(where, expect=None if tab else "partstudio")
         client = get_client()
     except Exception as exc:  # noqa: BLE001
         return _explain(exc)
@@ -745,6 +755,11 @@ async def frc_apply_featurescript(
         return json.dumps({
             "ok": False, "stage": "write_safety", "api_requests_used": 0,
             "error": str(client.write_policy.refuse(target.document_id))}, indent=2)
+    if tab is not None and (not tab.strip() or target.wvm != "w"):
+        return json.dumps({
+            "ok": False, "stage": "tab", "api_requests_used": 0,
+            "error": ("`tab` needs a name, and `where` must be in a workspace "
+                      "(a URL with /w/), not a version.")}, indent=2)
 
     local = validate_source(module, is_module=True)
     if any(p.is_error for p in local):
@@ -776,7 +791,16 @@ async def frc_apply_featurescript(
     spent = client.quota.requests_used
     chosen: dict[str, str] = {}
     parameters: list[dict] = [value_parameter(pid, v) for pid, v in values.items()]
+    tab_report: dict | None = None
     try:
+        if tab:
+            # A preview never makes the tab; it only compiles the module.
+            found, tab_report = await part_studio_tab(client, target, tab,
+                                                      create=not preview)
+            if found is not None:
+                target = found
+                tab_report["url"] = (f"{client.base_url}/documents/{target.document_id}"
+                                     f"/w/{target.wvm_id}/e/{target.element_id}")
         if selections and not preview:
             details = (await client.get(
                 f"/partstudios/d/{target.document_id}/w/{target.wvm_id}"
@@ -852,6 +876,8 @@ async def frc_apply_featurescript(
 
     out["problems"] = (out.get("problems", [])
                        + [p.to_dict() for p in drop_symbol_hints(local)])
+    if tab_report:
+        out["tab"] = tab_report
     out["api_requests_used"] = client.quota.requests_used - spent
     out.update(_quota_note(client))
     return json.dumps(out, indent=2)

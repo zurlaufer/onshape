@@ -34,7 +34,9 @@ Everything Onshape-related goes through the `frc-cad-copilot` MCP tools:
   bodies) and `values` (dimensions). To change one dimension of an existing
   feature, re-apply it with just that value, e.g. `values={{"rib": "3 mm"}}`;
   everything else is kept. Generated features also expose their dimensions
-  in Onshape's own dialog.
+  in Onshape's own dialog. A new design gets a tab of its own with
+  `tab="Book Stand"`: the Part Studio of that name in the document of
+  `where` is used, or made if missing. Do not ask the user to open a tab.
 - `frc_assemble` — put Part Studios into an assembly at their designed
   positions, held by one Group, with no mates. It is for a robot drawn in
   robot coordinates: each subsystem's Part Studio placed where it sits on the

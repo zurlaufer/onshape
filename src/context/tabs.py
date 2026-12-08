@@ -27,7 +27,7 @@ from .workspace import Target, UnknownTarget, Workspace, check_kind
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["TabIndex"]
+__all__ = ["TabIndex", "part_studio_tab"]
 
 #: Onshape's elementType, as the `kind` our tools check.
 _KINDS = {"PARTSTUDIO": "partstudio", "ASSEMBLY": "assembly",
@@ -103,3 +103,58 @@ class TabIndex:
                 f"{len(found)} tabs are called {name!r} ({places}). Paste the "
                 f"URL of the one you mean.")
         return check_kind(found[0], expect)
+
+
+async def part_studio_tab(client, document: Target, name: str, *,
+                          create: bool) -> tuple[Target | None, dict]:
+    """The Part Studio tab called `name` in `document`, made if it is missing.
+
+    WHY. Sessions had no way to start a design in a tab of its own: the book
+    stand session twice asked the user to open a Part Studio and paste its URL,
+    and the trash can was built 300 mm up inside `scratch`, beside robot parts
+    (FINDINGS 2026-12-03). `frc_assemble` already makes its own "Robot" tab.
+
+    An existing Part Studio of that name is reused, so re-running a design
+    updates it rather than making "Book Stand 2". A tab of that name that is
+    not a Part Studio, or two of them, is refused rather than guessed at.
+
+    UNMEASURED: `POST /partstudios/d/{did}/w/{wid}` with `{"name"}` mirrors
+    the assembly endpoint measured on 2026-11-27, and was written while every
+    request returned 402 (FINDINGS 2026-12-03). The first live use confirms
+    it; a reply without an `id` is reported, not guessed.
+
+    Returns (target, report). With `create=False` and no such tab, the target
+    is None and the report says the tab would be made.
+    """
+    base = f"d/{document.document_id}/w/{document.wvm_id}"
+    elements = (await client.get(f"/documents/{base}/elements")).json() or []
+    wanted = name.strip().lower()
+    same = [e for e in elements
+            if isinstance(e, dict) and str(e.get("name", "")).strip().lower() == wanted]
+    if len(same) > 1:
+        raise UnknownTarget(
+            f"{len(same)} tabs in this document are called {name!r}. Pass the URL "
+            f"of the one you mean as `where`, without `tab`.")
+    if same:
+        tab = same[0]
+        if tab.get("elementType") != "PARTSTUDIO":
+            raise UnknownTarget(
+                f"This document already has a tab called {name!r}, but it is a "
+                f"{str(tab.get('elementType', 'tab')).lower()}, not a Part Studio. "
+                f"Choose another name.")
+        element_id, created = tab.get("id"), False
+    elif not create:
+        return None, {"name": name.strip(), "would_create": True}
+    else:
+        reply = (await client.post(f"/partstudios/{base}",
+                                   json_body={"name": name.strip()})).json() or {}
+        element_id, created = reply.get("id"), True
+        if not element_id:
+            raise UnknownTarget(
+                f"Onshape created no Part Studio tab called {name!r} (its reply "
+                f"carried no id). Open one by hand and pass its URL as `where`.")
+        logger.info("made Part Studio tab %r (%s)", name, element_id)
+    target = Target(document_id=document.document_id, wvm_id=document.wvm_id,
+                    wvm=document.wvm, element_id=element_id, kind="partstudio",
+                    name=name.strip(), writable=document.writable)
+    return target, {"name": name.strip(), "created": created}

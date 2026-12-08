@@ -977,3 +977,13 @@ Both had stopped a session before. No new tool; still 8.
   its own provenance rule, and fits neither the apply nor the assemble tool's arguments.
   `frc_assemble` now removes a module copy it just inserted that fails the check, the way a
   failed feature insert is rolled back.
+
+**2026-12-09: `frc_apply_featurescript(tab=...)` makes a design its own Part Studio.** The book
+stand session twice asked the user to open a tab and paste its URL. The trash can was built
+inside `scratch` for want of one (FINDINGS 2026-12-03). The named Part Studio in the document of
+`where` is used if it exists and made if not. A same-named tab of another kind, or two of
+them, is refused. A preview never makes one. **Unmeasured:** `POST /partstudios/d/{did}/w/{wid}`
+mirrors the assembly endpoint measured 2026-11-27. It was written while every request returned
+402, so the first live use confirms it. A reply without an id is reported, not guessed.
+`requirements.txt` now caps fastmcp below 4. Rebuilding the venv on 12-09 would otherwise have
+pulled 4.x, which this server was never measured on.

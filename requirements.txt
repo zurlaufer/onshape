@@ -4,7 +4,9 @@
 # that work is scoped. `anthropic` is not needed at all — Claude Code is the AI
 # core and carries its own auth; this process never calls the Anthropic API.
 
-fastmcp>=3.0            # MCP server framework (3.x decorator/run API)
+fastmcp>=3.0,<4         # MCP server framework (3.x decorator/run API). Capped:
+                        # the stdout rule was measured on 3.4.5, and a rebuild of
+                        # the venv on 2026-12-09 would otherwise have pulled 4.x.
 httpx>=0.27             # async HTTP client (non-blocking under the MCP event loop)
 python-dotenv>=1.0      # .env loading
 

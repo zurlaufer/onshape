@@ -109,8 +109,9 @@ candidate: trim the value instead of dropping it.
 **What changed:**
 - The 402 advice.
 - The 11-28 batch was merged after these sessions, as agreed.
-- Not built: tab creation, a cross-tab collision check, trimming over-long
-  probe values. The API allocation is the next problem, and it decides how
+- Tab creation was built on 12-09, at the user's request:
+  `frc_apply_featurescript(tab=...)`. It is unmeasured until access returns.
+- Not built: a cross-tab collision check, trimming over-long probe values. The API allocation is the next problem, and it decides how
   much any of those is worth.
 
 ---
