@@ -460,11 +460,22 @@ achievable after all — through a different endpoint than assumed, and only for
 
 ## Blockers
 
-Nothing is blocked. All spikes closed, all four gates plus Step 4 pass.
+**Blocked since 2026-12-03: Onshape's annual API allocation is used up.** Every request returns
+402, and still did on 12-09. It is not a daily bucket.
 
-The one live constraint worth planning around is **quota, not access**: the FeatureScript
-evaluate bucket is ~84 a day and every template iteration spends one. Template *development* is
-the expensive activity here; template *use* is cheap.
+- **The allocation:** 2,500 calls a year per user on Free, Standard and EDU Student. Only 2xx
+  and 3xx count. Public App Store apps do not count (https://onshape-public.github.io/docs/auth/limits).
+- **Where it went:** copilot sessions reported about 1,000 requests (writes ~470, overviews ~220,
+  assemblies ~180, probes ~90). Most of the rest was development: spikes, live tests and the
+  evaluation.
+- **What it means:** a write costs about 10 requests, so a year is roughly 250 writes. That is
+  the real ceiling, not the evaluate bucket.
+- **What is undecided:** how this is solved (buy calls, another account, an App Store app, or
+  fewer requests per action). Until then nothing can be checked live. The 11-28 batch was
+  merged on its offline tests alone.
+
+Below that, the daily buckets still apply: the FeatureScript evaluate bucket is ~84-100 a day,
+and every template iteration spends one.
 
 Never grant `OAuth2Delete`. Removing a feature is a *write*, so the copilot never needs Delete,
 and Delete's blast radius is whole documents and workspaces. Confirmed off on the current keys.

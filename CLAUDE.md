@@ -34,9 +34,14 @@ Windows venv path is hardcoded in `.mcp.json`; on macOS/Linux it is `.venv/bin/p
 - **Never grant `OAuth2Delete`.** Removing a feature or an assembly instance is
   a write (measured 200); only a whole tab needs Delete (measured 403), and its
   blast radius is whole documents. `frc_remove` lives within Write.
-- **Quota is metered per endpoint, not globally.** The FeatureScript evaluate
-  bucket is **~100/day, shared**. It is the scarcest thing we call. Check before
-  looping; `client.quota` reports it.
+- **Every successful request spends an annual allocation: 2,500 a year** on
+  this account's plan. When it is gone, Onshape returns 402 on everything until
+  the period renews; it ran out on 2026-12-03. A write is ~10 requests, so
+  spikes and live tests are paid for out of the users' year. Measure offline
+  first.
+- **On top of that, per-endpoint daily buckets.** The FeatureScript evaluate
+  bucket is **~100/day, shared**. Check before looping; `client.quota` reports
+  it.
   `GET .../partstudios/.../features` is nearly as tight (~94 seen); every
   `frc_apply_featurescript` reads it once, and a write that fails spends one
   evaluate request reading Onshape's reason.
