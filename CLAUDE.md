@@ -26,7 +26,7 @@ Windows venv path is hardcoded in `.mcp.json`; on macOS/Linux it is `.venv/bin/p
 
 **In a cloud session (claude.ai/code), read STATUS.md "Current state" first.** It
 carries what local memory holds and a cloud session cannot see. Setup is
-`bash scripts/cloud_setup.sh`.
+`scripts/cloud_setup.sh` (the line to paste is in its header).
 
 ## Hard rules
 

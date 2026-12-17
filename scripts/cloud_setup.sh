@@ -3,7 +3,12 @@
 #
 # Paste this line into the environment's "Setup script" field:
 #
-#     bash scripts/cloud_setup.sh
+#     bash "$(find / -maxdepth 6 -path '*/scripts/cloud_setup.sh' -not -path '/proc/*' 2>/dev/null | head -1)"
+#
+# The docs say the repo is cloned before the setup script runs, but not where
+# it is or which directory the script starts in, so the line looks for this
+# file instead of assuming the working directory. If nothing is found,
+# `bash ""` fails and the setup fails visibly.
 #
 # Why it exists: .mcp.json starts the server with `.venv/Scripts/python.exe`,
 # the Windows venv layout. A cloud session runs on Linux, where the
@@ -45,8 +50,11 @@ if ! "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; t
   exit 1
 fi
 
+# Ubuntu's python3 can lack ensurepip (the python3-venv package), and then
+# `python3 -m venv` fails. uv is preinstalled on the cloud image; --seed puts
+# pip into the venv so the lines below work either way.
 if [ ! -x .venv/bin/python ]; then
-  "$PY" -m venv .venv
+  "$PY" -m venv .venv 2>/dev/null || { rm -rf .venv; uv venv --seed --python "$PY" .venv; }
 fi
 .venv/bin/python -m pip install --quiet --upgrade pip
 .venv/bin/python -m pip install --quiet -r requirements.txt
