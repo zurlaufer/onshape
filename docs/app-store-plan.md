@@ -87,8 +87,8 @@ team (onshape-developer-relations@ptc.com) and api-support@onshape.com.
    support level do they expect from a student team?
 5. **The current account.** When does its allocation renew?
 
-Also worth one email to first@ptc.com, the FIRST program contact. They may
-support an FRC tool directly.
+An email to first@ptc.com, the FIRST program contact, was considered and
+dropped by the user (2026-12-17): Developer Relations is the right place.
 
 ## Phases
 
