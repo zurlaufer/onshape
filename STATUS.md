@@ -18,7 +18,57 @@ shop rules moved out of the templates into `standards.toml`. 389 tests.
 
 ---
 
-## Where we are in one paragraph
+## Current state, 2026-12-17: read this first
+
+A handoff written at the end of a long session, so the next one starts here rather than from
+the history below, which is older than it looks.
+
+**What exists.**
+- **9 MCP tools:** check connection, overview, find part, probe, apply (now with `tab=` to make
+  a Part Studio), list checks, check design, assemble (with `place=` for bought modules), and
+  `frc_remove`.
+- **Tests:** 524 offline.
+- **Workspace:** users work from `../frc-copilot`, built by `scripts/make_workspace.py`. Its
+  writing tools run without approval prompts, at the user's request. The boundary is
+  `robot.toml`, enforced in the client.
+
+**Blocked: Onshape's annual API allocation.** The main account has been on 402 since
+2026-12-03 (Blockers, below). Live runs since then use a second account, wired through a
+workspace's `.mcp.json` env, as `scripts/make_eval_arm_d.py` does.
+
+**The App Store route** (`docs/app-store-plan.md`): calls by public App Store apps do not count
+toward the allocation.
+- **Done on 2026-12-17:** the user filled in Onshape's developer-license form and emailed
+  onshape-developer-relations@ptc.com with three questions:
+  1. Is a tool operated through an AI assistant eligible?
+  2. How should a desktop app handle the client secret? Is PKCE supported?
+  3. Do sandbox calls count toward the allocation, and how is one accessed?
+- **Next:** wait for the answer. Phase 0 of the plan says no OAuth code until question 1 is
+  answered. If there is no reply in about 10 days, the user follows up by replying to the same
+  thread.
+
+**Things a new session cannot see unless they are written here:**
+- **The user is independent.** The user is a graduate of FRC team 7845, building the copilot
+  independently. They own the planned app; FRC teams, the former team among them, are its
+  users. Write outward-facing text as an independent developer, not as "our team".
+- **No `src/` edits during a session.** While the user has a copilot session running in
+  `../frc-copilot`, do not edit `src/` or rebuild the workspace. A `src/` change makes the
+  running server report itself out of date; a rebuild pushes a CLAUDE.md diff into the
+  conversation. Build in a git worktree and merge when the user says the session is done.
+- **No link to the real `.venv` inside a git worktree.** On Windows, `git worktree remove`
+  followed one and deleted half the venv (2026-12-09). Test in a worktree with a scratch venv.
+- **`fastmcp` is capped below 4** in `requirements.txt`. The server was measured on 3.x.
+- **Cloud sessions:** a cloud session has the repo only. It has no `.env`, no `../frc-copilot`
+  and no session transcripts, so live Onshape runs and `session-review` happen on the user's
+  machine.
+
+**Open candidates, not started:**
+- a cross-tab collision check (sessions rebuild the intake in each tab by hand);
+- trimming an over-long probe value instead of dropping it;
+- further request savings, which need caching between calls and so carry a staleness risk the
+  user declined for now.
+
+## Where we are in one paragraph (written 2026-08; partly superseded above)
 
 **The project found its niche, and it is not geometry generation.** The FRC community maintains
 37 FeatureScripts that already do what our three templates did, better — and we proved we can
