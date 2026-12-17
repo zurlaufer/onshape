@@ -24,6 +24,10 @@ this repo read and rewrite the source (FINDINGS 2026-11-25). Rebuild it with
 
 Windows venv path is hardcoded in `.mcp.json`; on macOS/Linux it is `.venv/bin/python`.
 
+**In a cloud session (claude.ai/code), read STATUS.md "Current state" first.** It
+carries what local memory holds and a cloud session cannot see. Setup is
+`bash scripts/cloud_setup.sh`.
+
 ## Hard rules
 
 - **Never `print()` under `src/`.** stdout is the MCP protocol channel; a stray

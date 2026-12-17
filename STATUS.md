@@ -47,7 +47,7 @@ toward the allocation.
   because they were in cc. Developer Relations may answer separately.
 - **Next:** wait for the answer. Phase 0 of the plan says no OAuth code until question 1 is
   answered. If there is no reply in about 10 days, the user follows up by replying to the same
-  thread.
+  thread. The user decided not to email first@ptc.com (2026-12-17); do not suggest it again.
 
 **Things a new session cannot see unless they are written here:**
 - **The user is independent.** The user is a graduate of FRC team 7845, building the copilot
@@ -60,9 +60,20 @@ toward the allocation.
 - **No link to the real `.venv` inside a git worktree.** On Windows, `git worktree remove`
   followed one and deleted half the venv (2026-12-09). Test in a worktree with a scratch venv.
 - **`fastmcp` is capped below 4** in `requirements.txt`. The server was measured on 3.x.
-- **Cloud sessions:** a cloud session has the repo only. It has no `.env`, no `../frc-copilot`
-  and no session transcripts, so live Onshape runs and `session-review` happen on the user's
-  machine.
+- **Cloud sessions** (claude.ai/code): a cloud session has the repo only. It has no `.env`, no
+  `../frc-copilot`, no session transcripts and none of the local Claude memory. This list is
+  where that memory lives for it.
+  - **Setup:** the environment's setup script is `bash scripts/cloud_setup.sh`. It builds a
+    Linux venv and links `.venv/Scripts/python.exe` to it, so `.mcp.json` starts the server
+    unchanged. Never run it on the Windows machine; it refuses to.
+  - **Keys:** by default the environment has none, and the 524 offline tests need none. If keys
+    are added for a live run, they are the **second** account's, never the main account's
+    (402 since 2026-12-03). Every live request spends the annual allocation, so measure
+    offline first.
+  - **Merging:** a cloud session works on its own branch and leaves the merge to the user. A
+    `src/` change merged while a local copilot session runs stops that session (see the bullet
+    above).
+  - `session-review` and live Onshape runs happen on the user's machine.
 
 **Open candidates, not started:**
 - a cross-tab collision check (sessions rebuild the intake in each tab by hand);
