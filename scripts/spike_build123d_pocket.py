@@ -183,7 +183,8 @@ def main() -> int:
     show(run_case("naive, 150x150 at 30 deg", BASE, 30.0, naive=True))
     print()
 
-    print("3. What a real end mill leaves (template docstring claims ~13 mm2/pocket)")
+    print("3. What a real end mill leaves (the template docstring said ~13 mm2/pocket "
+          "until 2026-12-17)")
     radius = 3.175
     sharp = run_case("sharp corners", BASE, 0.0)
     round_ = run_case(f"r = {radius} mm corners", BASE, 0.0, radius=radius)
@@ -193,7 +194,7 @@ def main() -> int:
     print(f"  material kept by the corners: {kept:,.0f} mm3 over 9 pockets "
           f"= {per_pocket_mm2:.2f} mm2 per pocket")
     print(f"  (4 - pi) r^2 at r = {radius}: {formula:.2f} mm2   "
-          f"| docstring: ~13 mm2")
+          f"| old docstring: ~13 mm2")
     print(f"  mass: sharp {sharp['grams']:.1f} g, rounded {round_['grams']:.1f} g "
           f"-> {sharp['grams'] - round_['grams']:.2f} g less actually comes off")
     print()
