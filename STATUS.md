@@ -43,6 +43,8 @@ toward the allocation.
   1. Is a tool operated through an AI assistant eligible?
   2. How should a desktop app handle the client secret? Is PKCE supported?
   3. Do sandbox calls count toward the allocation, and how is one accessed?
+- **API support opened ticket #434901** (https://onshape.zendesk.com/hc/requests/434901),
+  because they were in cc. Developer Relations may answer separately.
 - **Next:** wait for the answer. Phase 0 of the plan says no OAuth code until question 1 is
   answered. If there is no reply in about 10 days, the user follows up by replying to the same
   thread.
