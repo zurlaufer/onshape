@@ -38,9 +38,11 @@ SHARP CORNERS, STATED HONESTLY
 ------------------------------
 The pockets are modelled as rectangles. A routed pocket has the end mill's radius
 in each corner, so the real part keeps a little material the model removes:
-about `(4 - pi) * r^2` per pocket, ~13 mm^2 at a 1/4" cutter. That means the mass
-saving reported here is very slightly **optimistic**, and the direction is worth
-knowing. Modelling the fillets would mean building each pocket from eight sketch
+about `(4 - pi) * r^2` per pocket, ~8.7 mm^2 at a 1/4" cutter (r = 3.175 mm;
+measured 8.65 mm^2 with a second kernel, `scripts/spike_build123d_pocket.py`; this
+line said ~13 until 2026-12-17). That means the mass saving reported here is very
+slightly **optimistic**, by about 1.3 g on a 150 x 150 x 6.35 mm plate with 3 x 3
+pockets, and the direction is worth knowing. Modelling the fillets would mean building each pocket from eight sketch
 primitives instead of one, which is a lot more surface for error in exactly the
 region that is already the riskiest. Rectangles, plus an honest note.
 

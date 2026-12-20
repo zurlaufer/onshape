@@ -635,6 +635,27 @@ useless against unconstrained generation.
 
 ## Session log
 
+**2026-12-17 — offline second-kernel spike (build123d), cloud session.** Asked whether a code-CAD
+tool (OpenSCAD and similar) could cross-check the pocket grams without spending allocation.
+`scripts/spike_build123d_pocket.py` (build123d 0.14.0 on OpenCascade, scratch venv, **0 Onshape
+requests**, ~40-80 ms a case) rebuilt `verify_pocket_geometry.py`'s plate and grid. Measured:
+- Default case removes **76,835 mm3**, identical to the Onshape figure recorded 2026-08-09, and
+  within 0.001% of `mass_removed_g` on five cases (0, 30 and 77 deg; 150x150 and 150x75).
+- The old world-axis box on the 30 deg plate cut 55.0 mm pockets, **40.587% off**; Onshape's
+  recorded control was 40.6%. A second kernel reproduces the known failure.
+- **Docstring error found and fixed** (docstring only, no behaviour change; a running local
+  copilot session will see `src/` change): the `plate_pocket_pattern` docstring said square
+  pocket corners leave "~13 mm^2" per pocket at a 1/4" cutter. Measured 8.65 mm2 (matches `(4 - pi) r^2` at r = 3.175 mm); `validate()` already
+  computes it correctly. Rounded corners: 206.1 g come off, not 207.5 g.
+- **What it cannot show:** it re-implements the grid arithmetic in Python, so agreement checks
+  the arithmetic and the boolean, not the FeatureScript. `box`, Query filters, `regenError`,
+  `getProperty` in a feature and Parasolid-vs-OpenCascade differences are invisible to it.
+  Verdict: usable as a free pre-flight for arithmetic and manufacturing numbers, never as a
+  replacement for the Onshape probe. build123d stays out of `requirements.txt`.
+- Offline suite in this cloud venv: 523 pass, 1 fails
+  (`test_make_workspace.py::test_windows_paths_become_posix_rules`), identical without the
+  spike script, so it predates this work and looks Windows-specific.
+
 **2026-08-02 — scaffolding and signing.** Repo, key hygiene, `OnshapeApiClient` with HMAC
 signing, one-tool MCP server. Signature verified offline against an independent re-derivation of
 the documented algorithm. Settled the stdout question by measurement; discovered the
