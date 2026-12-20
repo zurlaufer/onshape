@@ -106,7 +106,16 @@ def test_the_labs_server_is_off_here(workspace):
 
 
 def test_windows_paths_become_posix_rules():
-    assert mw.posix_rule_path(Path("C:/Users/x/onshape")).startswith("//c/Users/x/onshape")
+    # The string form, not Path.resolve(): on Linux "C:/Users/x" is a relative
+    # path and resolve() prefixes the working directory, so this test only
+    # passed on Windows.
+    assert mw.rule_from_posix_text("C:/Users/x/onshape") == "//c/Users/x/onshape"
+    assert mw.rule_from_posix_text("D:/a") == "//d/a"
+
+
+def test_posix_paths_become_double_slash_rules():
+    assert mw.rule_from_posix_text("/home/user/onshape") == "//home/user/onshape"
+    assert mw.posix_rule_path(Path("/home/user/onshape")).startswith("//")
 
 
 def test_refuses_to_build_inside_the_repo():
