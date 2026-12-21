@@ -66,7 +66,7 @@ toward the allocation.
   - **Setup:** the environment's setup script runs `scripts/cloud_setup.sh` (the exact line is
     in its header). It builds a Linux venv and links `.venv/Scripts/python.exe` to it, so
     `.mcp.json` starts the server unchanged. Never run it on the Windows machine; it refuses to.
-  - **Keys:** the environment has none, and the 524 offline tests need none. Live runs stay
+  - **Keys:** the environment has none, and the 529 offline tests need none. Live runs stay
     on the user's machine. The second account's write allowlist is a `robot.toml` outside the
     repo (`FRC_ROBOT_MANIFEST`, see `scripts/make_eval_arm_d.py`). Network secrets cannot
     stand in for the keys, because the client signs each request with HMAC itself. Never use
