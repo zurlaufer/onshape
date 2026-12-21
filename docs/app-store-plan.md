@@ -1,5 +1,9 @@
 # Plan: publishing the copilot as a public Onshape App Store app
 
+**Status: stopped at Phase 0 (2026-12-17).** Onshape answered question 1 with no: an
+MCP-type connected app will not be allowed in the store, because it would bypass the API
+limits. EDU accounts get no call increases or sandboxes. See STATUS.md.
+
 Written 2026-12-09, after the account's annual API allocation ran out
 (FINDINGS 2026-12-03). The decision to go this way is the user's; this is the
 plan for it, and the questions to settle before any code is written.

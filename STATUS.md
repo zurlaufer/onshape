@@ -36,18 +36,19 @@ the history below, which is older than it looks.
 2026-12-03 (Blockers, below). Live runs since then use a second account, wired through a
 workspace's `.mcp.json` env, as `scripts/make_eval_arm_d.py` does.
 
-**The App Store route** (`docs/app-store-plan.md`): calls by public App Store apps do not count
-toward the allocation.
-- **Done on 2026-12-17:** the user filled in Onshape's developer-license form and emailed
-  onshape-developer-relations@ptc.com with three questions:
-  1. Is a tool operated through an AI assistant eligible?
-  2. How should a desktop app handle the client secret? Is PKCE supported?
-  3. Do sandbox calls count toward the allocation, and how is one accessed?
-- **API support opened ticket #434901** (https://onshape.zendesk.com/hc/requests/434901),
-  because they were in cc. Developer Relations may answer separately.
-- **Next:** wait for the answer. Phase 0 of the plan says no OAuth code until question 1 is
-  answered. If there is no reply in about 10 days, the user follows up by replying to the same
-  thread. The user decided not to email first@ptc.com (2026-12-17); do not suggest it again.
+**The App Store route** (`docs/app-store-plan.md`): **closed, 2026-12-17.** Calls by public
+App Store apps do not count toward the allocation, so the user asked Onshape (ticket #434901,
+https://onshape.zendesk.com/hc/requests/434901). Lou Gallo (Onshape Support) answered:
+  1. **No.** "Any MCP type connected app will not be allowed in the store. You may use it
+     locally", because it "would bypass the limits we have on the API".
+  2. A desktop app usually builds the secret into its binaries; PKCE is not supported today.
+  3. "Edu accounts are not eligible for API call increases or sandboxes." A free app that is
+     not "a conduit to bypass api limit for AI-assisted modeling" would be.
+- Per Phase 0 of the plan, the plan stops here. No OAuth code.
+- **Fallback:** buying calls plus fewer requests per action. Whether calls can be bought on
+  this account, and at what price, is the follow-up drafted for the same ticket (2026-12-21).
+- Onshape now knows the tool is AI-assisted and that the limits are the issue. Treat the
+  second account as a stopgap the user decides on, not something to scale up.
 
 **Things a new session cannot see unless they are written here:**
 - **The user is independent.** The user is a graduate of FRC team 7845, building the copilot
