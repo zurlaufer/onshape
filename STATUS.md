@@ -45,8 +45,8 @@ https://onshape.zendesk.com/hc/requests/434901). Lou Gallo (Onshape Support) ans
   3. "Edu accounts are not eligible for API call increases or sandboxes." A free app that is
      not "a conduit to bypass api limit for AI-assisted modeling" would be.
 - Per Phase 0 of the plan, the plan stops here. No OAuth code.
-- **Fallback:** buying calls plus fewer requests per action. Whether calls can be bought on
-  this account, and at what price, is the follow-up drafted for the same ticket (2026-12-21).
+- **Fallback:** fewer requests per action. The user decided not to buy calls (2026-12-21); do
+  not suggest it again. The ticket reply is a thank-you only.
 - Onshape now knows the tool is AI-assisted and that the limits are the issue. Treat the
   second account as a stopgap the user decides on, not something to scale up.
 
@@ -535,7 +535,7 @@ achievable after all — through a different endpoint than assumed, and only for
   evaluation.
 - **What it means:** a write costs about 10 requests, so a year is roughly 250 writes. That is
   the real ceiling, not the evaluate bucket.
-- **What is undecided:** how this is solved (buy calls, another account, an App Store app, or
+- **What is undecided:** how this is solved (another account, or
   fewer requests per action). Until then nothing can be checked live. The 11-28 batch was
   merged on its offline tests alone.
 

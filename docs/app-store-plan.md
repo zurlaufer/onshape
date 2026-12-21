@@ -101,7 +101,7 @@ Each phase ends with something checked, not with code written.
 **0. Answers (no code).** Send the questions above.
 - **Done when:** eligibility and the client-secret approach are answered.
 - **If the answer to 1 is no,** the plan stops here, and the fallback is
-  buying calls plus the 2026-12-09 savings.
+  the 2026-12-09 savings (the user decided not to buy calls, 2026-12-21).
 
 **1. OAuth in the client, offline.**
 - An auth strategy beside the HMAC signer, chosen by configuration. API-key
