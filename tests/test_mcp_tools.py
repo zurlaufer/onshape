@@ -19,6 +19,7 @@ import pytest
 from src.api.errors import OnshapeConfigError, OnshapeTimeoutError
 from src.api.quota import QuotaLedger
 from src.context.queries import MAX_RESPONSE_BYTES
+from src.context.tabs import TabIndex
 from src.context.workspace import Target, Workspace
 from src.mcp import server
 from src.skills import standards as standards_module
@@ -250,8 +251,25 @@ class TestWriteSafetyAtTheToolSurface:
 class TestWhereResolution:
     """One `where` replaced three hex ids on every tool."""
 
-    async def test_an_unknown_name_explains_itself(self):
+    async def test_an_unknown_name_explains_itself(self, monkeypatch):
+        # An unknown name makes `_resolve` list the tabs of every document in
+        # robot.toml. That used to build the real client: ~20 live reads per
+        # run, swallowed by TabIndex._load (measured 2026-12-21).
+        reads = []
+
+        class Client:
+            async def get(self, path, **_):
+                reads.append(path)
+
+                class R:
+                    def json(self_inner):
+                        return []
+                return R()
+
+        monkeypatch.setattr(server, "get_client", lambda: Client())
+        monkeypatch.setattr(server, "_tabs", TabIndex(server._workspace))
         answer = await server.onshape_assembly_overview(where="Elevator")
+        assert reads, "the tab lookup should have been attempted, against the stub"
         assert "Elevator" in answer
         assert "scratch" in answer or "robot" in answer, "must list what exists"
 
