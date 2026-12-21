@@ -27,7 +27,7 @@ the history below, which is older than it looks.
 - **9 MCP tools:** check connection, overview, find part, probe, apply (now with `tab=` to make
   a Part Studio), list checks, check design, assemble (with `place=` for bought modules), and
   `frc_remove`.
-- **Tests:** 529 offline. `tests/conftest.py` fails any test that opens a connection off the machine (2026-12-21: one test had been sending ~20 live tab reads per run).
+- **Tests:** 535 offline. `tests/conftest.py` fails any test that opens a connection off the machine (2026-12-21: one test had been sending ~20 live tab reads per run).
 - **Workspace:** users work from `../frc-copilot`, built by `scripts/make_workspace.py`. Its
   writing tools run without approval prompts, at the user's request. The boundary is
   `robot.toml`, enforced in the client.
@@ -157,6 +157,7 @@ worth repeating — see `FINDINGS.md`.
 | `scripts/size_climber.py` | The whole sizing argument, offline and free. Run it when mass, arm or motor count changes. |
 | `scripts/verify_plate_geometry.py` | Probes the climber plate before it is committed. 1 request, persists nothing. |
 | `scripts/build_climber_plate.py` | Commits the plate via `persist_feature`. Idempotent; verified live twice. |
+| `scripts/print_hex_spacer.py` | 3D-printed hex shaft spacer, STL + STEP via build123d (not in requirements; scratch venv). `--clearance` is required: a printer fit is not invented here. |
 | `scripts/spike_community_featurescript.py` | **Proves community FeatureScripts can be driven.** Leaves nothing behind. |
 | `scripts/inspect_document.py` | Read-only tour of a document: tabs, feature states, empty Feature Studios. Found the stranded `Boom 1`. |
 | `scripts/analyse_session.py` | **What a real session actually did.** Offline; reads the transcript. |
