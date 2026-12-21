@@ -94,7 +94,13 @@ def traps_section(claude_md: str) -> str:
 def posix_rule_path(path: Path) -> str:
     """Claude Code permission rules match POSIX paths. An absolute path starts
     with `//`, and on Windows C:\\x becomes //c/x."""
-    text = path.resolve().as_posix()
+    return rule_from_posix_text(path.resolve().as_posix())
+
+
+def rule_from_posix_text(text: str) -> str:
+    """The string half of `posix_rule_path`, split out so the Windows drive
+    case is testable on Linux: there `Path("C:/x")` is a relative path and
+    `resolve()` prefixes the cwd, so the test only ever passed on Windows."""
     drive = re.match(r"^([A-Za-z]):/(.*)$", text)
     return f"//{drive.group(1).lower()}/{drive.group(2)}" if drive else f"/{text}"
 

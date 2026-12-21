@@ -106,7 +106,21 @@ def test_the_labs_server_is_off_here(workspace):
 
 
 def test_windows_paths_become_posix_rules():
-    assert mw.posix_rule_path(Path("C:/Users/x/onshape")).startswith("//c/Users/x/onshape")
+    # Tested on the string, not a Path: on Linux Path("C:/...") is relative,
+    # resolve() prefixes the cwd, and this test failed in every cloud session.
+    assert mw.rule_from_posix_text("C:/Users/x/onshape") == "//c/Users/x/onshape"
+    assert mw.rule_from_posix_text("D:/a b/c") == "//d/a b/c"
+
+
+def test_posix_paths_become_double_slash_rules():
+    assert mw.rule_from_posix_text("/home/x/onshape") == "//home/x/onshape"
+
+
+def test_this_machines_repo_becomes_an_absolute_rule():
+    """Whichever OS runs the suite: `//` first, and no drive colon left."""
+    rule = mw.posix_rule_path(REPO)
+    assert rule.startswith("//") and not rule.startswith("///")
+    assert ":" not in rule
 
 
 def test_refuses_to_build_inside_the_repo():

@@ -652,9 +652,11 @@ requests**, ~40-80 ms a case) rebuilt `verify_pocket_geometry.py`'s plate and gr
   `getProperty` in a feature and Parasolid-vs-OpenCascade differences are invisible to it.
   Verdict: usable as a free pre-flight for arithmetic and manufacturing numbers, never as a
   replacement for the Onshape probe. build123d stays out of `requirements.txt`.
-- Offline suite in this cloud venv: 523 pass, 1 fails
+- Offline suite in this cloud venv: 523 pass, 1 failed
   (`test_make_workspace.py::test_windows_paths_become_posix_rules`), identical without the
-  spike script, so it predates this work and looks Windows-specific.
+  spike script. **Fixed 2026-12-21:** on Linux `Path("C:/...")` is relative and `resolve()`
+  prefixes the cwd, so the test could only pass on Windows. The drive rule is now
+  `make_workspace.rule_from_posix_text`, tested on strings; 526 pass on Linux.
 
 **2026-08-02 — scaffolding and signing.** Repo, key hygiene, `OnshapeApiClient` with HMAC
 signing, one-tool MCP server. Signature verified offline against an independent re-derivation of
