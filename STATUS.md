@@ -27,7 +27,7 @@ the history below, which is older than it looks.
 - **9 MCP tools:** check connection, overview, find part, probe, apply (now with `tab=` to make
   a Part Studio), list checks, check design, assemble (with `place=` for bought modules), and
   `frc_remove`.
-- **Tests:** 524 offline.
+- **Tests:** 528 offline. `tests/conftest.py` fails any test that opens a connection off the machine (2026-12-21: one test had been sending ~20 live tab reads per run).
 - **Workspace:** users work from `../frc-copilot`, built by `scripts/make_workspace.py`. Its
   writing tools run without approval prompts, at the user's request. The boundary is
   `robot.toml`, enforced in the client.
