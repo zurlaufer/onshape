@@ -16,10 +16,11 @@ What the workspace holds:
   CLAUDE.md              user-facing instructions; the FeatureScript traps are
                          copied from this repo's CLAUDE.md, so there is one source
   featurescript/         a copy of the worked-example corpus, for grep
-  .claude/settings.json  reads and checks allowed, the one writing tool asks,
-                         Bash/Edit/Write denied, the repo unreadable, the
-                         Labs server off. Denying Bash is what closes the
-                         repo: it was the route the evaluation's sessions took.
+  .claude/settings.json  reads, checks and the writing tools allowed (none
+                         asks: see WRITING_TOOLS), Bash/Edit/Write denied, the
+                         repo unreadable, the Labs server off. Denying Bash is
+                         what closes the repo: it was the route the
+                         evaluation's sessions took.
 
 Re-run after changing CLAUDE.md or the corpus. It overwrites only the files above.
 Offline and free.
@@ -143,7 +144,7 @@ def build(target: Path) -> list[Path]:
     #   allow  reads, checks and probes. They write nothing to Onshape; a probe
     #          costs one scarce-bucket request, which the probe cache and the
     #          quota floor already guard.
-    #          The two writing tools too: see WRITING_TOOLS for why they no
+    #          The writing tools too: see WRITING_TOOLS for why they no
     #          longer ask.
     #   deny   Bash, Edit and Write. A user session has no reason to run
     #          commands or write files, and Bash was the hole in the repo deny
