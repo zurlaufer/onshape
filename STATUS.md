@@ -27,7 +27,7 @@ the history below, which is older than it looks.
 - **9 MCP tools:** check connection, overview, find part, probe, apply (now with `tab=` to make
   a Part Studio), list checks, check design, assemble (with `place=` for bought modules), and
   `frc_remove`.
-- **Tests:** 528 offline. `tests/conftest.py` fails any test that opens a connection off the machine (2026-12-21: one test had been sending ~20 live tab reads per run).
+- **Tests:** 529 offline. `tests/conftest.py` fails any test that opens a connection off the machine (2026-12-21: one test had been sending ~20 live tab reads per run).
 - **Workspace:** users work from `../frc-copilot`, built by `scripts/make_workspace.py`. Its
   writing tools run without approval prompts, at the user's request. The boundary is
   `robot.toml`, enforced in the client.
@@ -652,9 +652,11 @@ requests**, ~40-80 ms a case) rebuilt `verify_pocket_geometry.py`'s plate and gr
   `getProperty` in a feature and Parasolid-vs-OpenCascade differences are invisible to it.
   Verdict: usable as a free pre-flight for arithmetic and manufacturing numbers, never as a
   replacement for the Onshape probe. build123d stays out of `requirements.txt`.
-- Offline suite in this cloud venv: 523 pass, 1 fails
+- Offline suite in this cloud venv: 523 pass, 1 failed
   (`test_make_workspace.py::test_windows_paths_become_posix_rules`), identical without the
-  spike script, so it predates this work and looks Windows-specific.
+  spike script. **Fixed 2026-12-21 (PR #2):** on Linux `Path("C:/...")` is relative and
+  `resolve()` prefixes the cwd, so the test could only pass on Windows. The drive rule is now
+  `make_workspace.rule_from_posix_text`, tested on strings.
 
 **2026-08-02 — scaffolding and signing.** Repo, key hygiene, `OnshapeApiClient` with HMAC
 signing, one-tool MCP server. Signature verified offline against an independent re-derivation of

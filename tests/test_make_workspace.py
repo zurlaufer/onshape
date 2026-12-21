@@ -118,6 +118,14 @@ def test_posix_paths_become_double_slash_rules():
     assert mw.posix_rule_path(Path("/home/user/onshape")).startswith("//")
 
 
+def test_this_machines_repo_becomes_an_absolute_rule():
+    """Whichever OS runs the suite, through resolve() for real: `//` first,
+    and no drive colon left (C:\\... must have become //c/...)."""
+    rule = mw.posix_rule_path(REPO)
+    assert rule.startswith("//") and not rule.startswith("///")
+    assert ":" not in rule
+
+
 def test_refuses_to_build_inside_the_repo():
     with pytest.raises(SystemExit):
         mw.build(REPO / "inner-workspace")
