@@ -16,6 +16,52 @@ write the interpretation by hand, because the numbers do not contain it.
 
 ---
 
+## 2026-12-21 — a team session drives SolidWorks directly, not through this tool
+
+Not a session of this copilot. A team member's Claude Code session ("יצירת קבצי
+סוליד", 12-21 14:07 to 18:11, a Windows machine) connected Claude to SolidWorks and
+modelled with it. Recorded here because it tests this project's premise on the
+CAD the team actually uses (STATUS.md: SolidWorks through 2027).
+
+**What was read:** the four newest transcript pages and the session's own
+compaction summary of its start, from a cloud session through the session API.
+Not every event. The two local sub-sessions it started (plate, end effector)
+could not be opened from the cloud; what they did is known only from their
+reports to the parent session.
+
+**The task**, in the user's words: "תגיד, אתה יכול ליצור קבצי סוליד בעצמך?",
+then "ברמות הכי מתקדמות שאפשר (במיוחד לFRC)", then a sub-session to "לקחת
+פלטה מרובוט של שנת 2026, יוריד לה את ההורדות משקל, ויעשה את הורדות המשקל
+בעצמו", then a 2025 end effector "שיתבסס נטו פרוטוטייפים ... שיאסוף ממשפך
+ויגיע לכל השלבים".
+
+**How it was connected:**
+- SOLIDWORKS 2026 (student licence: exports and drawings carry an "Academic Use Only" watermark).
+- `solidworks-mcp` 0.22.0 (by hjbaard, MIT, 88 tools), over COM to a running SolidWorks.
+- Its own self-test: 15 of 15 passed.
+- Tokens were saved by running one Python script against the library instead of many tool calls, about 20x by the session's own estimate.
+- Setup cost: Windows Smart App Control blocked an unsigned Python, and a signed python.org build fixed it.
+
+| | Result |
+|---|---|
+| Demo 3:1 gearbox | Volumes matched hand calculation, 13 equations, 18 components, 35 mates, 0 interference, A3 drawing with 39 dimensions. Not production-ready by its own account: no motor, fasteners or strength check |
+| Plate lightening, v1 | **Worse than the team's original:** about 8% more deflection at equal mass. The user disliked it |
+| Plate lightening, v3 | 271 g, deflects more than the original in 3 of 13 load cases. The stronger version (~328 g) was never built; SOLIDWORKS Simulation was stopped mid-run |
+| End effector, 2025 | 2D layout in SolidWorks, 28 fully defined sketches, a parametric model with geometric checks. Rules came from an unofficial mirror (the official PDF did not extract) |
+| SolidWorks crash | During the end-effector build. The user's open files closed: `Part18` lost (reported empty), a team gearbox part's unsaved changes likely lost |
+
+**What it meant.**
+- **Driving SolidWorks works, and there is no request allocation to spend.** Onshape returns 402 on everything since 12-03; this did a day's modelling for free.
+- **Drawing was the easy half, again.** The one task judged against a human baseline, the plate, came out worse than the team's own. That is the same lesson as the 11T pinion and the Astra critique.
+- **The session reached for physics unprompted.** It wrote a 2D stiffness tool, reportedly under 1% from a closed-form case, and a design guide that starts from loads. That is this project's `src/physics/` and `standards.toml`, rebuilt from scratch. Its loads (500 N on the top bearings) were assumed.
+- **One SolidWorks, shared, is a hazard.** One process drives it at a time. It crashed with the user's work open, and the session found a team part from the shared drive open with unsaved changes it had not made. The rules it adopted are worth keeping: work on downloaded copies, never save to the team drive, close only what Claude opened.
+
+**What changed:** nothing in this repo yet. Open question for the next step: is
+that session's approach better than the alternatives, measured against the
+team's own parts rather than by appearance?
+
+---
+
 ## 2026-12-03 — the robot reaches step 5, a book stand, and the API allocation runs out
 
 Two workspace sessions, both on the old server, because the 11-28 batch was

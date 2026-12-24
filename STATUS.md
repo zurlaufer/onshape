@@ -636,6 +636,20 @@ useless against unconstrained generation.
 
 ## Session log
 
+**2026-12-24: independent 2D judge for gearbox plates (`scripts/plate_fea/`), cloud session.**
+The first step of testing the SolidWorks route (FINDINGS 2026-12-21). It runs offline, with
+**0 Onshape requests** and no SolidWorks.
+- **What was measured:** P3 of the 2026 intake gearbox, from the team Drive DXF.
+- **Validation:** a cantilever comes out within 0.6% of beam theory, and the result does not change between mesh sizes of 2.0, 1.2 and 0.8 mm.
+- **Where the loads come from:** a Kraken X60 (`motors.py`). The bore spacing is exactly 1.500 in and 1.800 in. 18T:54T at 20 DP matches the parts folder. 10T:50T is ASSUMED: the folder holds an 8T pinion, which would need a 52T.
+- **Other assumptions:** each plate carries half of every shaft load; a #25 chain runs B to D; the bottom tube's 19 bolt holes are fixed.
+- **The team's P3:**
+  - It already removes 62.6% of the plate, with 5.0 mm ribs, borders and bore webs. That is past the declared default `max_removed_fraction` of 0.6, which the team has not set.
+  - At 40 A it peaks at about 32 MPa and moves the bores by micrometres. In-plane stiffness is far from the limit there.
+  - The governing case is 120 A with the chain: safety factor 2.7 on yield.
+- **The same layout with thinner ribs:** 4 mm gives 263 g at safety factor 2.1; 3 mm gives 236 g at 1.6. The original is 289 g at 2.7. Masses assume 1/4 in.
+- **What it cannot see:** out-of-plane loads, impacts and buckling. Those need SOLIDWORKS Simulation.
+
 **2026-12-17 — offline second-kernel spike (build123d), cloud session.** Asked whether a code-CAD
 tool (OpenSCAD and similar) could cross-check the pocket grams without spending allocation.
 `scripts/spike_build123d_pocket.py` (build123d 0.14.0 on OpenCascade, scratch venv, **0 Onshape
