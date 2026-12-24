@@ -34,18 +34,17 @@ decision (`STATUS.md`, planning context).
   - The team's P3 (2026 intake gearbox) is 289 g at 1/4 in, with a safety factor
     of 2.7 in the 120 A plus chain case.
   - In-plane stiffness is not what limits it.
-- **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`. It is
-  meant to produce a layout at the team's mass, judged on trained and held-out
-  cases. **Not finished.** The optimisation itself runs (about 5 min,
-  `<prefix>_rho.npz` saved), but `to_plate()` produces a plate the judge
-  rejects: `no hole of 5.0 mm at (-60.0, -7.5)`. Likely cause: the contour cuts
-  the plate into pieces, and keeping the largest piece drops a bolt hole. Fix
-  it by debugging from the saved npz, not by rerunning the optimisation.
-  - **Delegated 2026-12-24** to worker session `session_01BiB8GWpARp9Xc5VcJ7YBPv`
-    (reports to the manager; branch `claude/topopt-to-plate`, PR into
-    `corpus-and-team-standards`). No npz is
-    committed, so it reruns the optimisation once, then iterates from the npz.
-    Check its numbers and picture before reporting them.
+- **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`. Finished
+  (STATUS 2026-12-24), in-plane only. At the same 289 g it has a safety factor of
+  16.9 against the team's 2.7 on the trained cases, and 9.5 against 2.0 on the
+  held-out chain case. But on a held-out 300 N push on D it is weaker (7.9 against
+  12.0) and 5x less stiff (164 um against 30 um). The first run was invalid: about
+  half of `triangle`'s elements are clockwise and the optimiser used the signed
+  area. Checked by the manager: picture, the abs-area fix, 535 tests.
+  - Verdict: not worth a SolidWorks part as it is (big pockets, standoff bosses on
+    long single ribs, nothing out of plane). Lesson kept: the team's weak spot is
+    the 120 A chain load near A/B; a solid band from the gear bores to D carries
+    it at about 5x lower stress.
 
 ## How to judge any AI-made part
 
@@ -62,8 +61,7 @@ same judge. Record:
 
 ## Open experiments, in order
 
-1. **Computed layout vs the team's P3.** Finish `topopt.py` (above), get its result, and
-   decide whether a computed layout is worth turning into a SolidWorks part.
+1. **Computed layout vs the team's P3.** Done 2026-12-24 (above): not as it is.
 2. **Out-of-plane hit test in SOLIDWORKS Simulation** on the same plates. The
    2D judge cannot see bending or impacts, and in FRC those probably govern.
    This needs the Windows PC with SolidWorks (see Delegation).
@@ -71,7 +69,8 @@ same judge. Record:
    `docs/experiments/out-of-plane-hit-test.md`. No folder is shared through
    Remote Control; the user chose to run it in Claude Code on that PC.
    Expect its result as its own PR into `corpus-and-team-standards`; check
-   it there before reporting.
+   it there before reporting. Phase B candidate from experiment 1: the team's
+   truss with a thickened band from the gear bores to D.
 3. **Beyond plates.** A gearbox from motor and ratio, checked against
    `geartrain.py` and `motors.py`. Then editing an existing team part (change one
    feature, check the rebuild), and an assembly with COTS STEP files plus

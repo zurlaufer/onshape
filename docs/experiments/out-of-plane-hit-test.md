@@ -30,7 +30,8 @@ plates.
 
 - **Phase A (now):** the team's own P3, copied from the 2026 intake gearbox of
   "Intake_2026 Robot V2". Establish the method and the baseline numbers.
-- **Phase B (later, same setup):** P3 with 4 mm and 3 mm ribs (263 g and 236 g in
+- **Phase B (later, same setup):** the team's truss with a thickened band from
+  the gear bores up to D (where the 2D judge puts the 120 A chain load), P3 with 4 mm and 3 mm ribs (263 g and 236 g in
   the 2D judge, from `scripts/plate_fea/variants.py`) and the computed layout from
   `topopt.py` once its PR lands. The manager will supply those as DXFs; extrude them
   at the same thickness and material.

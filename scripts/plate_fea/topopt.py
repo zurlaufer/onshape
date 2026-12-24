@@ -5,15 +5,18 @@ loads beat the team's hand-drawn P3 at the same mass, when both are judged by
 the same independent solver (plate_fea.solve_plate)?
 
 Design domain: the plate outline minus its holes. Fixed solid (not designed):
-the 5 mm border, a 5 mm web around bores and a 2.5 mm boss around bolt holes,
-the widths measured on the team's P3. Objective: the sum of compliances over the
-training load cases. Constraint: the team's solid area. Density filter radius
-5 mm, so no rib is thinner than about the team's 5 mm.
+the border, a web around bores and a boss around bolt holes (keep_out()).
+Objective: the sum of compliances over the training load cases. Constraint: the
+team's solid area. Density filter radius 5 mm, so no rib is thinner than about
+the team's 5 mm.
 
-The result is turned into a cuttable plate: contour at the level that gives the
-team's area, pockets opened to the 1/4 in end mill, slivers removed.
+The result is turned into a cuttable plate (to_plate()): contour at the level
+that gives the team's area, pockets opened to the end mill, every island (a
+bolt boss the loads do not use) tied back to the plate with a rib, so every
+hole of the original survives at its diameter and position.
 
-    python -I scripts/plate_fea/topopt.py P3.dxf out_prefix
+    python -I scripts/plate_fea/topopt.py P3.dxf out_prefix             # optimise (~5 min) + judge
+    python -I scripts/plate_fea/topopt.py P3.dxf out_prefix --from-npz  # rebuild + judge from out_prefix_rho.npz
 """
 from __future__ import annotations
 
@@ -25,21 +28,40 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
-from shapely.geometry import Polygon, Point
-from shapely.ops import unary_union
+from shapely.geometry import LineString, Polygon, Point
+from shapely import set_precision
+from shapely.ops import nearest_points, unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plate_fea import E_MPA, NU, mesh_plate, plate_from_dxf, solve_plate, YIELD_MPA  # noqa: E402
-from p3_cases import BORES, MESHES, cases, fixed_holes  # noqa: E402
+from p3_cases import BORES, MESHES, cases, fixed_holes  # noqa: E402  (puts the repo root on sys.path)
 from variants import split  # noqa: E402
+from src.skills.standards import STANDARDS  # noqa: E402
 
 THICKNESS = 6.35
-END_MILL_R = 3.175
+BOLT_D_MAX = 10.0        # a hole up to this diameter is a bolt hole; above it, a bore
+
+# Team rules, from standards.toml (all are declared defaults today: the team has set none).
+BORDER = STANDARDS.get("plate_pocket", "min_border_mm")          # 5.0
+MIN_RIB = STANDARDS.get("plate_pocket", "min_rib_mm")            # 3.0
+END_MILL_R = STANDARDS.get("plate_pocket", "end_mill_radius_mm")  # 3.175
+MAX_REMOVED = STANDARDS.get("plate_pocket", "max_removed_fraction")  # 0.6
+# Measured on the team's P3, not standards: its webs around bores are 5 mm (above
+# gearbox_bore.min_web_mm 3 and min_edge_mm 4), its bosses around bolt holes 2.5 mm
+# (no standards.toml rule covers a bolt boss), its ribs 5 mm (above min_rib_mm 3).
+BORE_WEB = max(5.0, STANDARDS.get("gearbox_bore", "min_web_mm"), STANDARDS.get("gearbox_bore", "min_edge_mm"))
+BOLT_BOSS = 2.5
+TIE_RIB = max(5.0, MIN_RIB)
 
 
-def keep_out(outline, circ, border=5.0, bore_web=5.0, bolt_boss=2.5):
-    rings = [c.buffer(bore_web if c.area > math.pi * 5 ** 2 else bolt_boss, 64) for c in circ]
+def keep_out(outline, circ, border=BORDER, bore_web=BORE_WEB, bolt_boss=BOLT_BOSS):
+    """Solid that is never designed: border, a web around every bore, a boss around every bolt hole."""
+    rings = [c.buffer(bore_web if _diam(c) > BOLT_D_MAX else bolt_boss, 64) for c in circ]
     return unary_union(rings + [outline.difference(outline.buffer(-border))])
+
+
+def _diam(c):
+    return 2 * math.sqrt(c.area / math.pi)
 
 
 def element_matrices(mesh):
@@ -59,7 +81,11 @@ def element_matrices(mesh):
         B = np.zeros((3, 6))
         B[0, 0::2] = b; B[1, 1::2] = g; B[2, 0::2] = g; B[2, 1::2] = b
         B /= A2
-        area[j] = A2 / 2
+        # `triangle` returns about half its triangles clockwise (31,604 of 60,000 on
+        # P3, measured), so A2 is signed. B carries 1/A2 twice, so B^T D B is fine
+        # either way, but a signed area made half of the element stiffnesses and
+        # filter weights negative and the first run diverged (rho -1.5e5 to 1.4e5).
+        area[j] = abs(A2) / 2
         Ke[j] = THICKNESS * area[j] * B.T @ D @ B
     dofs = np.zeros((ne, 6), dtype=int)
     dofs[:, 0::2] = 2 * t.T
@@ -168,20 +194,39 @@ def optimise(poly, circles, train, target_area, rmin=5.0, penal=3.0, iters=90, s
     return mesh, xp, history, ko, outline, circ
 
 
-def to_plate(mesh, rho, target_area, outline, circ, ko):
-    """Contour the density at the level that gives the target area, cuttable pockets."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import matplotlib.tri as mtri
-    # density at nodes = area-weighted mean of adjacent elements
+def nodal_density(mesh, rho):
     nn = mesh.p.shape[1]
     acc = np.zeros(nn); cnt = np.zeros(nn)
     for k in range(3):
         np.add.at(acc, mesh.t[k], rho); np.add.at(cnt, mesh.t[k], 1)
-    rn = acc / cnt
+    return acc / cnt
+
+
+def connect(g, rib=TIE_RIB):
+    """One polygon: every island joined to the largest piece by a straight rib along
+    the shortest gap. The first version kept the largest piece only, and so dropped
+    the bolt bosses the loads do not use (12 pieces of 59 mm2, measured)."""
+    while g.geom_type != "Polygon":
+        parts = sorted(g.geoms, key=lambda q: -q.area)
+        main = parts[0]
+        near = min(parts[1:], key=lambda q: main.distance(q))
+        a_, b_ = nearest_points(main, near)
+        tie = LineString([a_, b_]).buffer(rib / 2, cap_style=2).union(Point(a_).buffer(rib / 2)).union(Point(b_).buffer(rib / 2))
+        g = unary_union([main, near, tie] + parts[1:])
+    return g
+
+
+def to_plate(mesh, rho, target_area, outline, circ, ko, rib=TIE_RIB):
+    """Contour the density at the level that gives the target area; cuttable, one piece,
+    every original hole kept."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import matplotlib.tri as mtri
+    rn = nodal_density(mesh, rho)
     tri = mtri.Triangulation(mesh.p[0], mesh.p[1], mesh.t.T)
-    base = outline.difference(unary_union(circ))
+    holes = unary_union(circ)
+    base = outline.difference(holes)
 
     def plate_at(level):
         cs = plt.tricontourf(tri, rn, levels=[-1, level])
@@ -193,20 +238,59 @@ def to_plate(mesh, rho, target_area, outline, circ, ko):
         plt.close("all")
         v = unary_union(voids).difference(ko)
         v = v.buffer(-END_MILL_R).buffer(END_MILL_R)          # every pocket cuttable by the end mill
+        g = connect(base.difference(v), rib)
+        # the ties may leave void corners the end mill cannot reach: open the voids again
+        # (this only adds material, so the plate stays in one piece)
+        v = outline.difference(g).difference(holes).buffer(-END_MILL_R).buffer(END_MILL_R)
         g = base.difference(v)
+        # no material thinner than min_rib_mm, except the keep-outs themselves (the
+        # team's own 2.5 mm bolt bosses); then join again and open the voids again
+        g = unary_union([g.buffer(-MIN_RIB / 2).buffer(MIN_RIB / 2), ko.intersection(base)]).intersection(base)
+        g = connect(g, rib)
+        v = outline.difference(g).difference(holes).buffer(-END_MILL_R).buffer(END_MILL_R)
+        g = connect(base.difference(v), rib)
+        # snap to 0.01 mm and drop vertices within 0.05 mm of the line: the tie/boss junctions left near-duplicate vertices, which meshed
+        # into zero-area triangles and a 3e6 MPa "peak" at (39.1, 92.8) (measured)
+        g = set_precision(g, 0.01).simplify(0.05)
         if g.geom_type != "Polygon":
-            g = max(g.geoms, key=lambda q: q.area)
+            g = connect(g, rib)
         return g
 
     lo, hi = 0.05, 0.95
     for _ in range(30):
         mid = 0.5 * (lo + hi)
-        g = plate_at(mid)
-        if g.area > target_area:
+        if plate_at(mid).area > target_area:
             lo = mid
         else:
             hi = mid
-    return plate_at(0.5 * (lo + hi))
+    g = plate_at(0.5 * (lo + hi))
+    for c in circ:   # the judge finds holes by ring; check here so a loss is caught at the source
+        if not any(Polygon(r).symmetric_difference(c).area < 0.05 * c.area for r in g.interiors):
+            raise ValueError(f"to_plate lost the hole of {_diam(c):.1f} mm at ({c.centroid.x:.1f}, {c.centroid.y:.1f})")
+    return g
+
+
+def standards_report(g, outline, circ):
+    """standards.toml compliance of a plate, measured on its geometry."""
+    pockets = [Polygon(r) for r in g.interiors
+               if not any(Polygon(r).symmetric_difference(c).area < 0.05 * c.area for c in circ)]
+    pk = unary_union(pockets) if pockets else Polygon()
+    bores = [c for c in circ if _diam(c) > BOLT_D_MAX]
+    bolts = [c for c in circ if _diam(c) <= BOLT_D_MAX]
+    full = outline.difference(unary_union(circ)).area
+    thin = g.difference(g.buffer(-MIN_RIB / 2).buffer(MIN_RIB / 2, join_style="mitre"))
+    sharp = pk.difference(pk.buffer(-END_MILL_R).buffer(END_MILL_R)) if pockets else Polygon()
+    return {
+        "pockets": len(pockets),
+        "removed fraction": 1 - g.area / full,
+        "border mm": pk.distance(outline.exterior) if pockets else math.inf,
+        "bore web mm": min(pk.distance(Polygon(b.exterior).exterior) for b in bores) if pockets else math.inf,
+        "bolt boss mm": min(pk.distance(Polygon(b.exterior).exterior) for b in bolts) if pockets else math.inf,
+        # material that does not survive an opening by a disc of min_rib: thinner than the rule
+        "thin < min_rib mm2": thin.area,
+        # pocket area a disc of the end mill cannot reach: corners tighter than the cutter
+        "uncuttable mm2": sharp.area,
+    }
 
 
 def held_out_cases(tm_amps=120.0):
@@ -220,49 +304,77 @@ def held_out_cases(tm_amps=120.0):
     return out
 
 
+def training_cases():
+    train = {}
+    _, c = cases(120.0); train.update(c)
+    _, c = cases(120.0, chain_to="D"); train.update(c)
+    return train
+
+
+def summarise(res):
+    worst = min(res, key=lambda k: YIELD_MPA / res[k].vm_max_mpa)
+    return {
+        "mass g": next(iter(res.values())).mass_g,
+        "min SF": YIELD_MPA / res[worst].vm_max_mpa,
+        "worst case": worst,
+        "vM max": res[worst].vm_max_mpa,
+        "vM p99": max(r.vm_p99_mpa for r in res.values()),
+        "bore um": max(max(r.bore_disp_um.values()) for r in res.values()),
+        "mesh um": max(max(abs(v) for v in r.mesh_sep_um.values()) for r in res.values()),
+    }
+
+
 def main():
     src, prefix = sys.argv[1], sys.argv[2]
     poly, circles = plate_from_dxf(src)
-    train = {}
-    for amps in (120.0,):
-        _, c = cases(amps); train.update(c)
-        _, c = cases(amps, chain_to="D"); train.update(c)
+    outline, circ, _ = split(poly)
+    ko = keep_out(outline, circ)
     target = poly.area
-    mesh, rho, hist, ko, outline, circ = optimise(poly, circles, train, target)
-    np.savez(prefix + "_rho.npz", p=mesh.p, t=mesh.t, rho=rho, hist=np.array(hist))
+    if "--from-npz" in sys.argv:
+        from types import SimpleNamespace
+        d = np.load(prefix + "_rho.npz")
+        mesh, rho, hist = SimpleNamespace(p=d["p"], t=d["t"]), d["rho"], list(d["hist"])
+    else:
+        mesh, rho, hist, ko, outline, circ = optimise(poly, circles, training_cases(), target)
+        np.savez(prefix + "_rho.npz", p=mesh.p, t=mesh.t, rho=rho, hist=np.array(hist))
     plate = to_plate(mesh, rho, target, outline, circ, ko)
     fx = fixed_holes(circles)
-    judge_train = dict(train)
-    _, c40 = cases(40.0, chain_to="D"); judge_train.update(c40)
-    rows = []
-    for name, g in (("team original", poly), ("computed layout", plate)):
-        for label, cs in (("trained cases", judge_train), ("held-out cases", held_out_cases())):
-            res = solve_plate(name, g, BORES, fx, cs, MESHES, size_mm=1.5)
-            worst_sf = min(YIELD_MPA / r.vm_max_mpa for r in res.values())
-            worst_p99 = max(r.vm_p99_mpa for r in res.values())
-            dmax = max(max(r.bore_disp_um.values()) for r in res.values())
-            sep = max(max(abs(v) for v in r.mesh_sep_um.values()) for r in res.values())
-            comp = sum(r.compliance for r in res.values())
-            rows.append((name, label, next(iter(res.values())).mass_g, worst_sf, worst_p99, dmax, sep, comp))
-    print(f"optimiser: {len(hist)} iterations, compliance {hist[0]:.1f} -> {hist[-1]:.1f}")
-    print(f"{'design':16s} {'cases':15s} {'mass g':>7s} {'min SF':>7s} {'vM p99':>7s} {'bore um':>8s} {'mesh um':>8s} {'sum compl':>10s}")
-    for r in rows:
-        print(f"{r[0]:16s} {r[1]:15s} {r[2]:7.1f} {r[3]:7.2f} {r[4]:7.1f} {r[5]:8.1f} {r[6]:8.1f} {r[7]:10.1f}")
+    print(f"optimiser: {len(hist)} iterations, compliance {hist[0]:.4f} -> {hist[-1]:.4f}; "
+          f"density {rho.min():.2f}..{rho.max():.2f}")
+    judged = {}
+    sets = {"trained: 120 A +-chain B-D": training_cases(),
+            "scaled trained: 40 A +chain B-D": cases(40.0, chain_to="D")[1],
+            "held out": held_out_cases()}
+    for name, g in (("team P3", poly), ("computed", plate)):
+        for label, cs in sets.items():
+            judged[name, label] = summarise(solve_plate(name, g, BORES, fx, cs, MESHES, size_mm=1.5))
+    print(f"{'design':10s} {'cases':32s} {'mass g':>7s} {'min SF':>7s} {'vM max':>7s} {'vM p99':>7s} "
+          f"{'bore um':>8s} {'mesh um':>8s}  worst case")
+    for (name, label), r in judged.items():
+        print(f"{name:10s} {label:32s} {r['mass g']:7.1f} {r['min SF']:7.2f} {r['vM max']:7.1f} {r['vM p99']:7.1f} "
+              f"{r['bore um']:8.2f} {r['mesh um']:8.2f}  {r['worst case']}")
+    print("standards.toml (all declared defaults; the team has set none):"
+          f" border >= {BORDER}, min rib {MIN_RIB}, end mill r {END_MILL_R}, max removed {MAX_REMOVED}")
+    for name, g in (("team P3", poly), ("computed", plate)):
+        rep = standards_report(g, outline, circ)
+        print(f"  {name:10s} " + ", ".join(f"{k} {v:.2f}" if isinstance(v, float) else f"{k} {v}" for k, v in rep.items()))
     # pictures
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(1, 3, figsize=(14, 5))
-    axes[0].tripcolor(mesh.p[0], mesh.p[1], mesh.t.T, facecolors=rho, cmap="Greys", vmin=0, vmax=1)
-    axes[0].set_title("optimised density")
-    for ax, (name, g) in zip(axes[1:], (("team original", poly), ("computed layout", plate))):
+    fig, axes = plt.subplots(1, 3, figsize=(14, 6))
+    axes[0].tripcolor(mesh.p[0], mesh.p[1], mesh.t.T, facecolors=np.clip(rho, 0, 1), cmap="Greys", vmin=0, vmax=1)
+    axes[0].set_title("optimised density (120 A, +-chain)")
+    held = "held out"
+    for ax, (name, g) in zip(axes[1:], (("team P3", poly), ("computed", plate))):
         xs, ys = g.exterior.xy; ax.fill(xs, ys, color="#9ab", ec="k", lw=.4)
         for r_ in g.interiors:
             xs, ys = r_.xy; ax.fill(xs, ys, color="white", ec="k", lw=.4)
-        ax.set_title(f"{name}: {g.area * THICKNESS * 2.7e-3:.0f} g")
+        t, h = judged[name, "trained: 120 A +-chain B-D"], judged[name, held]
+        ax.set_title(f"{name}: {t['mass g']:.0f} g at 1/4 in\nSF {t['min SF']:.2f} trained, {h['min SF']:.2f} held out")
     for ax in axes:
         ax.set_aspect("equal"); ax.axis("off")
-    fig.savefig(prefix + "_compare.png", dpi=120, bbox_inches="tight")
+    fig.savefig(prefix + "_compare.png", dpi=90, bbox_inches="tight")
     # the computed plate as a DXF, so it can be opened in SolidWorks
     import ezdxf
     doc = ezdxf.new(units=4)
@@ -270,6 +382,7 @@ def main():
     for ring in [plate.exterior, *plate.interiors]:
         msp.add_lwpolyline(list(ring.coords), close=True)
     doc.saveas(prefix + "_computed.dxf")
+    return judged, plate
 
 
 if __name__ == "__main__":
