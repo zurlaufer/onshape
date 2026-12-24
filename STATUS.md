@@ -636,6 +636,31 @@ useless against unconstrained generation.
 
 ## Session log
 
+**2026-12-24: computed load-path layout for P3 (`scripts/plate_fea/topopt.py`), cloud session.**
+**0 Onshape requests.** SIMP at the team's solid area, trained on 120 A fwd/rev with and without the B-D chain.
+- **Why the first plate was rejected:** it was not only the contour. `triangle` returns 31,604 of 60,000
+  triangles clockwise, and the optimiser used the signed area. Half the element stiffnesses and filter
+  weights were negative, and the density ran from -1.5e5 to 1.4e5. Keeping the largest piece then dropped
+  12 bolt bosses of 59 mm2 each. Fixed: absolute area (the optimiser reran once, 149 s, compliance
+  318 -> 47), and `to_plate()` now ties every island back with a 5 mm rib, re-opens pockets to the end mill
+  and checks every original hole. The judge had the same signed area in its p99 weighting (max stress and
+  safety factor were unaffected), now fixed.
+- **Same mass, 289.4 g at 1/4 in, both removing 0.60** (the declared default `max_removed_fraction` is
+  0.6, not set by the team). Safety factor on yield (peak von Mises):
+  - trained, 120 A +-chain B-D: computed **16.9** (16 MPa), team **2.73** (101 MPa);
+  - held out, 120 A + chain B-C: computed **9.5**, team **2.03** (136 MPa);
+  - held out, 300 N pushing D from 8 directions: computed **7.9** worst, team **12.0**. D moves
+    **164 um** on the computed plate and 30 um on the team's.
+  - Gear-mesh separation at 120 A: 1.6-3.6 um computed, 6-19 um team.
+- **Rules (all declared defaults):** both plates keep a 5 mm border, 5 mm bore webs and 2.5 mm bolt bosses.
+  The 2.5 mm boss width is measured on the team's P3; no `standards.toml` rule covers it. Outside the
+  keep-outs, neither plate has material thinner than `min_rib_mm` 3 (0.2 and 1.3 mm2).
+- **Assumptions:** the same as the judge entry below. In-plane only.
+- **What it does not show:** the computed plate has 6 big pockets in place of 33 small ones. Its mid-plate
+  standoff bosses hang on long single ribs, because no in-plane load uses them. Out-of-plane stiffness and
+  hits, which the 2D judge cannot see, are probably what decides whether it is better.
+- **Picture:** `scripts/plate_fea/p3_topopt_compare.png`.
+
 **2026-12-24: independent 2D judge for gearbox plates (`scripts/plate_fea/`), cloud session.**
 The first step of testing the SolidWorks route (FINDINGS 2026-12-21). It runs offline, with
 **0 Onshape requests** and no SolidWorks.
