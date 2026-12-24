@@ -34,17 +34,14 @@ decision (`STATUS.md`, planning context).
   - The team's P3 (2026 intake gearbox) is 289 g at 1/4 in, with a safety factor
     of 2.7 in the 120 A plus chain case.
   - In-plane stiffness is not what limits it.
-- **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`. It is
-  meant to produce a layout at the team's mass, judged on trained and held-out
-  cases. **Not finished.** The optimisation itself runs (about 5 min,
-  `<prefix>_rho.npz` saved), but `to_plate()` produces a plate the judge
-  rejects: `no hole of 5.0 mm at (-60.0, -7.5)`. Likely cause: the contour cuts
-  the plate into pieces, and keeping the largest piece drops a bolt hole. Fix
-  it by debugging from the saved npz, not by rerunning the optimisation.
-  - **Delegated 2026-12-24** to worker session `session_01BiB8GWpARp9Xc5VcJ7YBPv`
-    (reports to the manager; commits to `claude/pensive-ride-q70yf5`). No npz is
-    committed, so it reruns the optimisation once, then iterates from the npz.
-    Check its numbers and picture before reporting them.
+- **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`. Finished
+  (STATUS 2026-12-24). At the same 289 g it has a safety factor of 16.9 against
+  the team's 2.7 on the trained cases, and 9.5 against 2.0 on the held-out chain
+  case. But it is weaker and 5x less stiff for a push on D (7.9 against 12.0),
+  and in-plane only.
+  - Done by worker session `session_01BiB8GWpARp9Xc5VcJ7YBPv` on
+    `claude/pensive-ride-q70yf5`. Check its numbers and picture
+    (`scripts/plate_fea/p3_topopt_compare.png`) before reporting them.
 
 ## How to judge any AI-made part
 
