@@ -69,7 +69,9 @@ same judge. Record:
    This needs the Windows PC with SolidWorks (see Delegation).
    **Chosen by the user as next (2026-12-24).** Brief:
    `docs/experiments/out-of-plane-hit-test.md`. No folder is shared through
-   Remote Control, so the user runs it in Claude Code on that PC.
+   Remote Control; the user chose to run it in Claude Code on that PC.
+   Expect its result as its own PR into `corpus-and-team-standards`; check
+   it there before reporting.
 3. **Beyond plates.** A gearbox from motor and ratio, checked against
    `geartrain.py` and `motors.py`. Then editing an existing team part (change one
    feature, check the rebuild), and an assembly with COTS STEP files plus
