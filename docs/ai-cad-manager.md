@@ -41,6 +41,10 @@ decision (`STATUS.md`, planning context).
   rejects: `no hole of 5.0 mm at (-60.0, -7.5)`. Likely cause: the contour cuts
   the plate into pieces, and keeping the largest piece drops a bolt hole. Fix
   it by debugging from the saved npz, not by rerunning the optimisation.
+  - **Delegated 2026-12-24** to worker session `session_01BiB8GWpARp9Xc5VcJ7YBPv`
+    (reports to the manager; commits to `claude/pensive-ride-q70yf5`). No npz is
+    committed, so it reruns the optimisation once, then iterates from the npz.
+    Check its numbers and picture before reporting them.
 
 ## How to judge any AI-made part
 
