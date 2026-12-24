@@ -34,8 +34,13 @@ decision (`STATUS.md`, planning context).
   - The team's P3 (2026 intake gearbox) is 289 g at 1/4 in, with a safety factor
     of 2.7 in the 120 A plus chain case.
   - In-plane stiffness is not what limits it.
-- **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`, at the
-  team's mass, judged on trained and held-out cases. Result: see `STATUS.md`.
+- **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`. It is
+  meant to produce a layout at the team's mass, judged on trained and held-out
+  cases. **Not finished.** The optimisation itself runs (about 5 min,
+  `<prefix>_rho.npz` saved), but `to_plate()` produces a plate the judge
+  rejects: `no hole of 5.0 mm at (-60.0, -7.5)`. Likely cause: the contour cuts
+  the plate into pieces, and keeping the largest piece drops a bolt hole. Fix
+  it by debugging from the saved npz, not by rerunning the optimisation.
 
 ## How to judge any AI-made part
 
@@ -52,7 +57,7 @@ same judge. Record:
 
 ## Open experiments, in order
 
-1. **Computed layout vs the team's P3.** It was run first. Read its result, and
+1. **Computed layout vs the team's P3.** Finish `topopt.py` (above), get its result, and
    decide whether a computed layout is worth turning into a SolidWorks part.
 2. **Out-of-plane hit test in SOLIDWORKS Simulation** on the same plates. The
    2D judge cannot see bending or impacts, and in FRC those probably govern.
