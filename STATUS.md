@@ -636,6 +636,14 @@ useless against unconstrained generation.
 
 ## Session log
 
+**2026-12-27: out-of-plane hit test on P3, Phase A started, NOT finished** (`scripts/plate_fea/sw_sim/`).
+No load case has been solved, so there are no stress or buckling results. 0 Onshape requests.
+- **Finding that affects the 2D judge:** the team's assembly does not match `p3_cases.py`. The first
+  stage is 8T:50T, the chain runs from B to a shaft outside P3 (not to D), and P3 carries about 1.35 of
+  the 54T gear force, not half. Its safety factor of 2.7 needs recomputing with these loads.
+- **SOLIDWORKS crashed twice** while the Simulation API was being worked out; the last trial was stopped before it finished.
+- Resume from `scripts/plate_fea/sw_sim/README.md`: measured geometry, ASSUMED values, API notes.
+
 **2026-12-24: independent 2D judge for gearbox plates (`scripts/plate_fea/`), cloud session.**
 The first step of testing the SolidWorks route (FINDINGS 2026-12-21). It runs offline, with
 **0 Onshape requests** and no SolidWorks.
