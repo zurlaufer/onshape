@@ -16,9 +16,11 @@ wrap each object in the interface we know it is. One-time setup:
 """
 from __future__ import annotations
 
+import ctypes
+
 import pythoncom
 import win32com.client
-from win32com.client import VARIANT, gencache
+from win32com.client import gencache
 
 # (GUID, major, minor) as makepy generated them for SOLIDWORKS 2026.
 _SLDWORKS = ("{83A33D31-27C5-11CE-BFD4-00400513BB57}", 34, 0)
@@ -30,12 +32,55 @@ const = gencache.GetModuleForTypelib(_SWCONST[0], 0, _SWCONST[1], _SWCONST[2]).c
 cw_mod = gencache.GetModuleForTypelib(_COSWORKS[0], 0, _COSWORKS[1], _COSWORKS[2])
 
 
-def byref_int(v: int = 0) -> VARIANT:
-    return VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, v)
+class _ByName:
+    """IDispatch proxy that finds every member by NAME in the live object.
+
+    The dispids in cosworks.tlb are not the ones the running Simulation answers to
+    (measured, 2026 SP5.4: BearingLoadBeginEdit is 5 in the library and 12 live), so
+    makepy's fixed numbers can call the wrong method. The library still supplies the
+    argument types; only the number is looked up again."""
+
+    def __init__(self, ole, names: dict, label: str):
+        self._ole, self._names, self._label, self._ids = ole, names, label, {}
+
+    def _id(self, tlb_id):
+        if tlb_id not in self._ids:
+            live = self._ole.GetIDsOfNames(self._names[tlb_id])
+            if live != tlb_id:
+                mismatches.add((self._label, self._names[tlb_id], tlb_id, live))
+            self._ids[tlb_id] = live
+        return self._ids[tlb_id]
+
+    def InvokeTypes(self, dispid, *a):
+        return self._ole.InvokeTypes(self._id(dispid), *a)
+
+    def Invoke(self, dispid, *a):
+        return self._ole.Invoke(self._id(dispid), *a)
+
+    def __getattr__(self, k):
+        return getattr(self._ole, k)
+
+
+mismatches: set = set()   # (interface, member, id in the library, live id)
+_names: dict = {}
+
+
+def _tlb_names(interface: str) -> dict:
+    if not _names:
+        lib = pythoncom.LoadRegTypeLib(_COSWORKS[0], _COSWORKS[1], _COSWORKS[2], 0)
+        for i in range(lib.GetTypeInfoCount()):
+            info = lib.GetTypeInfo(i)
+            members = _names.setdefault(lib.GetDocumentation(i)[0], {})
+            for k in range(info.GetTypeAttr().cFuncs):
+                memid = info.GetFuncDesc(k).memid
+                members[memid] = info.GetNames(memid)[0]
+    return _names[interface]
 
 
 def _ole(obj):
-    return getattr(obj, "_oleobj_", obj)
+    while hasattr(obj, "_oleobj_"):
+        obj = obj._oleobj_
+    return obj._ole if isinstance(obj, _ByName) else obj
 
 
 def as_sw(obj, interface: str):
@@ -44,17 +89,27 @@ def as_sw(obj, interface: str):
 
 
 def as_cw(obj, interface: str):
-    """Wrap a COM object as a cosworks.tlb interface, e.g. 'ICWStudy'."""
-    return None if obj is None else getattr(cw_mod, interface)(_ole(obj))
+    """Wrap a COM object as a cosworks.tlb interface, e.g. 'ICWStudy', called by name."""
+    if obj is None:
+        return None
+    w = getattr(cw_mod, interface)(_ole(obj))
+    w.__dict__["_oleobj_"] = _ByName(_ole(obj), _tlb_names(interface), interface)
+    return w
 
 
 def app():
+    # Keep Windows awake while this process lives (ES_CONTINUOUS | ES_SYSTEM_REQUIRED):
+    # the PC slept 3 idle minutes into a run and "solved" took 12 hours.
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     try:
         raw = win32com.client.GetActiveObject("SldWorks.Application")
     except pythoncom.com_error:
         raw = win32com.client.Dispatch("SldWorks.Application")
     sw = as_sw(raw, "ISldWorks")
     sw.Visible = True
+    # Without this every out-of-process call waits for SOLIDWORKS to go idle,
+    # about 0.1 s each: reading P3's 365 faces took 40 s and looked like a hang.
+    sw.CommandInProgress = True
     return sw
 
 

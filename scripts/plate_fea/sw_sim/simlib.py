@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import win32com.client.dynamic as dyn
 
-from swcom import as_cw, as_sw, cw_mod, open_part
+from swcom import _ole, as_cw, as_sw, cw_mod, open_part
 
 C = cw_mod.constants
 SW_SOLID_BODY = 0
@@ -61,10 +61,14 @@ class Plate:
         self.box = [v * MM for v in box]
         self.z_mid = (self.box[2] + self.box[5]) / 2
         self.t = self.box[5] - self.box[2]
+        self._cyl = None
 
     def cylinders(self):
-        """[(face, d, x, y)] for every cylindrical face whose axis is Z."""
-        out = []
+        """[(face, d, x, y)] for every cylindrical face whose axis is Z. Read once:
+        each face costs several COM calls, and P3 has 365 faces."""
+        if self._cyl is not None:
+            return self._cyl
+        out = self._cyl = []
         for f in self.faces:
             s = as_sw(f.GetSurface(), "ISurface")
             if s.IsCylinder():
@@ -131,8 +135,17 @@ class Study:
         self.st = as_cw(st, "ICWStudy")
         comp, err = as_cw(self.st.SolidManager, "ICWSolidManager").GetComponentAt(0)
         body, err = as_cw(comp, "ICWSolidComponent").GetSolidBodyAt(0)
-        if not as_cw(body, "ICWSolidBody").SetLibraryMaterial(MATLIB, MATERIAL):
+        body = as_cw(body, "ICWSolidBody")
+        if not body.SetLibraryMaterial(MATLIB, MATERIAL):
             raise RuntimeError("material not set")
+        # The library's 6061-T6 carries a plasticity curve. A static study ignores it but
+        # stops on a modal message box, for every study, until somebody clicks OK.
+        mat = as_cw(body.GetSolidBodyMaterial(), "ICWMaterial")
+        mat.ModelType = C.swsMaterialModelTypeLinearElasticIsotropic
+        body.SetSolidBodyMaterial(mat._oleobj_._ole)
+        mat = as_cw(body.GetSolidBodyMaterial(), "ICWMaterial")
+        self.material = {k: mat.GetPropertyByName2(C.swsUnitSI, k)[0] for k in ("EX", "NUXY", "SIGYLD", "DENS")}
+        self.material["model"] = mat.ModelType
         self.lbc = as_cw(self.st.LoadsAndRestraintsManager, "ICWLoadsAndRestraintsManager")
         r, err = self.lbc.AddRestraint(C.swsRestraintTypeFixed, dispatch_array(fixed), None)
         self._ok(r, err, "AddRestraint")
@@ -144,9 +157,14 @@ class Study:
 
     def bearing(self, d, x, y, fx, fy):
         """Sinusoidal bearing load (fx, fy) N on the bore at (x, y)."""
+        # Exact centre from the face: one rounded to 0.001 mm is refused (error 6).
+        x, y = next((xx, yy) for _, dd, xx, yy in self.plate.cylinders()
+                    if abs(dd - d) < 0.05 and math.hypot(xx - x, yy - y) < 0.05)
         cs = csys_at(self.doc, x, y, self.plate.z_mid, math.atan2(fy, fx))
-        # FirstFace must be an ARRAY: a single face crashed SOLIDWORKS (measured twice).
-        ret = self.lbc.AddBearingLoad(cs, dispatch_array(self.plate.hole_faces(d, x, y)), 0)
+        # FirstFace must be an ARRAY: a single face crashed SOLIDWORKS (measured).
+        ret = self.lbc.AddBearingLoad(_ole(cs), dispatch_array(self.plate.hole_faces(d, x, y)), 0)
+        # makepy wraps this method's (object, error) pair as if it were one object.
+        ret = getattr(ret, "_oleobj_", ret)
         bl, err = ret if isinstance(ret, tuple) else (ret, 0)
         self._ok(bl, err, "AddBearingLoad")
         bl = as_cw(bl, "ICWBearingLoad")

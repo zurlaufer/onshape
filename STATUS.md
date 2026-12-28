@@ -636,13 +636,14 @@ useless against unconstrained generation.
 
 ## Session log
 
-**2026-12-27: out-of-plane hit test on P3, Phase A started, NOT finished** (`scripts/plate_fea/sw_sim/`).
-No load case has been solved, so there are no stress or buckling results. 0 Onshape requests.
-- **Finding that affects the 2D judge:** the team's assembly does not match `p3_cases.py`. The first
-  stage is 8T:50T, the chain runs from B to a shaft outside P3 (not to D), and P3 carries about 1.35 of
-  the 54T gear force, not half. Its safety factor of 2.7 needs recomputing with these loads.
-- **SOLIDWORKS crashed twice** while the Simulation API was being worked out; the last trial was stopped before it finished.
-- Resume from `scripts/plate_fea/sw_sim/README.md`: measured geometry, ASSUMED values, API notes.
+**2026-12-28: out-of-plane hit test on P3, Phase A checkpoint** (`scripts/plate_fea/sw_sim/README.md`).
+Static cases solved in SOLIDWORKS Simulation; **buckling not run, PR not opened**. 0 Onshape requests.
+All loads and the 6061-T6 material are ASSUMED (the user asked for guesses).
+- **Hits govern.** P3 yields at about 240 N along the shaft at bore D with its top free, 390 N with it
+  held. The assumed side hit is 5400 N; the assumed edge hit, 1177 N, gives safety factor 0.19 to 0.26.
+- **The drive case was understated.** The assembly shows 8T:50T, a chain to a shaft outside P3, and P3
+  carrying 1.35 of the 54T gear force. At 120 A in reverse the safety factor is 0.94, not 2.7.
+- **The 2D judge's method holds:** on its own loads SOLIDWORKS gives 2.8 against its 2.7.
 
 **2026-12-24: independent 2D judge for gearbox plates (`scripts/plate_fea/`), cloud session.**
 The first step of testing the SolidWorks route (FINDINGS 2026-12-21). It runs offline, with

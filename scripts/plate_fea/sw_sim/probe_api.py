@@ -11,15 +11,17 @@ import sys
 import time
 
 from simlib import C, Plate, Study, as_cw, fresh_open
-from swcom import app
+from swcom import app, mismatches
 
 B = (28.575, -106.4, 38.086)
 
 
 def main(path):
     sw = app()
+    t = time.time()
     doc = fresh_open(sw, path)
     plate = Plate(doc)
+    print(f"opened, {len(plate.cylinders())} Z cylinders, {time.time()-t:.1f}s", flush=True)
     bolts = [f for f, d, x, y in plate.cylinders() if abs(d - 5.0) < 0.05 and y < -3]
     st = Study(sw, doc, plate, "probe", bolts)
     print("study ready,", len(bolts), "holes fixed", flush=True)
@@ -40,4 +42,8 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    try:
+        main(sys.argv[1])
+    finally:
+        print("dispid mismatches:", sorted(mismatches))
+        app().CommandInProgress = False
