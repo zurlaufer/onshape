@@ -180,7 +180,7 @@ def solve_plate(name: str, poly: Polygon, bores: dict[str, Bore], fixed_holes: l
             Bm = np.array([[y[i1] - y[i2], y[i2] - y[i0], y[i0] - y[i1]],
                            [x[i2] - x[i1], x[i0] - x[i2], x[i1] - x[i0]]])
             A2 = (x[i1] - x[i0]) * (y[i2] - y[i0]) - (x[i2] - x[i0]) * (y[i1] - y[i0])
-            areas[j] = A2 / 2
+            areas[j] = abs(A2) / 2   # signed A2: about half of triangle's output is clockwise
             ue = np.array([ux[[i0, i1, i2]], uy[[i0, i1, i2]]])
             exx = Bm[0] @ ue[0] / A2
             eyy = Bm[1] @ ue[1] / A2
