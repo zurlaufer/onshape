@@ -43,7 +43,8 @@ def cases():
         for sg, w in ((1, "push"), (-1, "pull")):
             out[f"4b drive {d} + 135 N {w}"] = ({f"drive_{d}": 1, "axial_D": sg * inert}, "ABD")
             out[f"4a drive {d} + 5400 N {w}"] = ({f"drive_{d}": 1, "axial_D": sg * hit}, "ABD")
-    for name in [n for n in out if n[:2] in ("1a", "1b", "3 ", "dr", "4a", "4b") and "at C" not in n]:
+            out[f"4b with 2D judge loads {d} + 135 N {w}"] = ({f"judge_{d}": 1, "axial_D": sg * inert}, "MABD")
+    for name in [n for n in out if n[:2] in ("1a", "1b", "3 ", "dr", "4a", "4b") and "at C" not in n and "judge" not in n]:
         f, where = out[name]
         out[name + ", top held"] = ({k + "_held": v for k, v in f.items()}, where)
     return out
