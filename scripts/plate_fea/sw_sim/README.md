@@ -36,7 +36,7 @@ Peak von Mises in MPa and safety factor (SF) at the 2.5 mm mesh:
   10 (held). `run_buckling.py`; the 2.5 mm mesh changes the two rechecked cases by 1 to 2%.
 - **Mesh, 4 to 2.5 mm:** peaks rise by up to 12% (1a: 9% free, 10% held), so they are still climbing at fillets; the drive value
   away from the edges moves under 1%. 42,037 and 110,036 nodes, quadratic tetrahedra.
-  Case 2 has the fine mesh only for x at D, its worst; y at D and both at C are 4 mm only.
+  One mild set falls instead: 1000 N radial in y at C, 40 to 38 MPa.
 - **Check on the 2D judge, same loads:** SF 2.67 here against its 2.7. Its method holds; its loads
   do not (below). `topopt.py` trained on the same loads.
 - Mass 289.3 g. Run time: about 1 min per study at 4 mm, 4 min at 2.5 mm.
