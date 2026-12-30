@@ -32,8 +32,9 @@ decision (`STATUS.md`, planning context).
 - **Independent plate judge:** `scripts/plate_fea/`, a 2D plane-stress solver
   validated within 0.6% of beam theory (STATUS 2026-12-24).
   - The team's P3 (2026 intake gearbox) is 289 g at 1/4 in, with a safety factor
-    of 2.7 in the 120 A plus chain case.
-  - In-plane stiffness is not what limits it.
+    of **0.96** at 120 A in reverse. The 2.7 reported before used loads that did
+    not match the assembly (corrected 2026-12-30, `scripts/plate_fea/README.md`).
+  - The limit in plane is the thin web between bores A and B.
 - **Computed load-path layout (SIMP):** `scripts/plate_fea/topopt.py`. Finished
   (STATUS 2026-12-24), in-plane only. At the same 289 g it has a safety factor of
   16.9 against the team's 2.7 on the trained cases, and 9.5 against 2.0 on the
@@ -45,6 +46,10 @@ decision (`STATUS.md`, planning context).
     long single ribs, nothing out of plane). Lesson kept: the team's weak spot is
     the 120 A chain load near A/B; a solid band from the gear bores to D carries
     it at about 5x lower stress.
+  - **Corrected 2026-12-30:** the numbers above used the wrong loads. On the
+    assembly's loads the team is at 0.96, that layout 3.65, and a new one 3.78.
+    No drive load reaches D, so the useful part is the solid area around A and B,
+    not a band up to D.
 
 ## How to judge any AI-made part
 
@@ -70,7 +75,8 @@ same judge. Record:
    Remote Control; the user chose to run it in Claude Code on that PC.
    Expect its result as its own PR into `corpus-and-team-standards`; check
    it there before reporting. Phase B candidate from experiment 1: the team's
-   truss with a thickened band from the gear bores to D.
+   truss with solid material around bores A and B (not a band to D: see the
+   2026-12-30 correction above).
 3. **Beyond plates.** A gearbox from motor and ratio, checked against
    `geartrain.py` and `motors.py`. Then editing an existing team part (change one
    feature, check the rebuild), and an assembly with COTS STEP files plus

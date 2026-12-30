@@ -9,7 +9,7 @@ poly, circles = plate_from_dxf(sys.argv[1])
 fx = fixed_holes(circles)
 cs = {}
 for amps in (40.0, 120.0):
-    _, c = cases(amps, chain_to="D"); cs.update(c)
+    _, c = cases(amps); cs.update(c)
 designs = {"solid (no pockets)": solid_plate(poly), "team original (ribs 5 mm)": poly}
 for k in (0.5, 1.0):
     designs[f"ribs {5-2*k:.0f} mm"] = grow(poly, k)
@@ -25,8 +25,8 @@ for ax, (name, g) in zip(axes, designs.items()):
     xs, ys = g.exterior.xy; ax.fill(xs, ys, color="#9ab", ec="k", lw=.4)
     for r_ in g.interiors:
         xs, ys = r_.xy; ax.fill(xs, ys, color="white", ec="k", lw=.4)
-    ax.set_aspect("equal"); ax.axis("off"); ax.set_title(f"{name}\n{worst.mass_g:.0f} g, SF {YIELD_MPA/worst.vm_max_mpa:.1f}", fontsize=9)
+    ax.set_aspect("equal"); ax.axis("off"); ax.set_title(f"{name}\n{worst.mass_g:.0f} g, SF {YIELD_MPA/worst.vm_max_mpa:.2f}", fontsize=9)
 fig.savefig(sys.argv[2], dpi=120, bbox_inches="tight")
 print(f"{'design':20s} {'mass g':>7s} {'vM p99':>7s} {'vM max':>7s} {'SF':>5s} {'bore um':>8s} {'mesh um':>8s}  worst case")
 for r in rows:
-    print(f"{r[0]:20s} {r[1]:7.1f} {r[2]:7.1f} {r[3]:7.1f} {r[4]:5.1f} {r[5]:8.1f} {r[6]:8.1f}  {r[7]}")
+    print(f"{r[0]:20s} {r[1]:7.1f} {r[2]:7.1f} {r[3]:7.1f} {r[4]:5.2f} {r[5]:8.1f} {r[6]:8.1f}  {r[7]}")
