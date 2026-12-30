@@ -293,22 +293,25 @@ def standards_report(g, outline, circ):
     }
 
 
-def held_out_cases(tm_amps=120.0):
-    """Loads the optimiser never saw: the chain to C instead of D, and a 300 N push on
-    the top bore D from eight directions (an intake hit, in plane)."""
-    _, c = cases(tm_amps, chain_to="C")
-    out = dict(c)
-    for k in range(8):
-        a = 2 * math.pi * k / 8
-        out[f"300 N on D @{int(math.degrees(a))}deg"] = {"D": (300 * math.cos(a), 300 * math.sin(a))}
-    return out
+TRAINED = "trained: 120 A, 300 N on D"
+
+
+def push(bore, deg, newtons=300.0):
+    """An in-plane intake hit on one bore; 300 N is ASSUMED."""
+    a = math.radians(deg)
+    return {f"{newtons:.0f} N on {bore} @{deg}deg": {bore: (newtons * math.cos(a), newtons * math.sin(a))}}
 
 
 def training_cases():
-    train = {}
-    _, c = cases(120.0); train.update(c)
-    _, c = cases(120.0, chain_to="D"); train.update(c)
-    return train
+    """The drive at 120 A, plus a push on D. The drive puts nothing on D, so without
+    the push the optimiser has no reason to connect it."""
+    return {**cases(120.0)[1], **push("D", 0), **push("D", 90)}
+
+
+def held_out_cases():
+    """Loads the optimiser never saw: diagonal pushes on D, and pushes on C. The opposite
+    directions are left out: the model is linear, so they stress the plate nearly equally."""
+    return {**push("D", 45), **push("D", 135), **push("C", 0), **push("C", 45), **push("C", 90), **push("C", 135)}
 
 
 def summarise(res):
@@ -342,8 +345,8 @@ def main():
     print(f"optimiser: {len(hist)} iterations, compliance {hist[0]:.4f} -> {hist[-1]:.4f}; "
           f"density {rho.min():.2f}..{rho.max():.2f}")
     judged = {}
-    sets = {"trained: 120 A +-chain B-D": training_cases(),
-            "scaled trained: 40 A +chain B-D": cases(40.0, chain_to="D")[1],
+    sets = {TRAINED: training_cases(),
+            "drive only: 120 A": cases(120.0)[1],
             "held out": held_out_cases()}
     for name, g in (("team P3", poly), ("computed", plate)):
         for label, cs in sets.items():
@@ -364,13 +367,13 @@ def main():
     import matplotlib.pyplot as plt
     fig, axes = plt.subplots(1, 3, figsize=(14, 6))
     axes[0].tripcolor(mesh.p[0], mesh.p[1], mesh.t.T, facecolors=np.clip(rho, 0, 1), cmap="Greys", vmin=0, vmax=1)
-    axes[0].set_title("optimised density (120 A, +-chain)")
+    axes[0].set_title("optimised density (120 A drive + push on D)")
     held = "held out"
     for ax, (name, g) in zip(axes[1:], (("team P3", poly), ("computed", plate))):
         xs, ys = g.exterior.xy; ax.fill(xs, ys, color="#9ab", ec="k", lw=.4)
         for r_ in g.interiors:
             xs, ys = r_.xy; ax.fill(xs, ys, color="white", ec="k", lw=.4)
-        t, h = judged[name, "trained: 120 A +-chain B-D"], judged[name, held]
+        t, h = judged[name, TRAINED], judged[name, held]
         ax.set_title(f"{name}: {t['mass g']:.0f} g at 1/4 in\nSF {t['min SF']:.2f} trained, {h['min SF']:.2f} held out")
     for ax in axes:
         ax.set_aspect("equal"); ax.axis("off")

@@ -660,6 +660,10 @@ useless against unconstrained generation.
   standoff bosses hang on long single ribs, because no in-plane load uses them. Out-of-plane stiffness and
   hits, which the 2D judge cannot see, are probably what decides whether it is better.
 - **Picture:** `scripts/plate_fea/p3_topopt_compare.png`.
+- **Corrected 2026-12-30: these safety factors used wrong loads** (see the judge entry below). On loads
+  from the team's assembly, 120 A: team P3 **0.96**, this layout 3.65, and a layout optimised again **3.78**, all
+  289 g. The training set is now the drive plus 300 N on D (ASSUMED), because the drive puts no load on D.
+  Held out, 300 N on D or C: 13.3 team, 10.2 new layout. The picture shows the new layout.
 
 **2026-12-24: independent 2D judge for gearbox plates (`scripts/plate_fea/`), cloud session.**
 The first step of testing the SolidWorks route (FINDINGS 2026-12-21). It runs offline, with
@@ -674,6 +678,11 @@ The first step of testing the SolidWorks route (FINDINGS 2026-12-21). It runs of
   - The governing case is 120 A with the chain: safety factor 2.7 on yield.
 - **The same layout with thinner ribs:** 4 mm gives 263 g at safety factor 2.1; 3 mm gives 236 g at 1.6. The original is 289 g at 2.7. Masses assume 1/4 in.
 - **What it cannot see:** out-of-plane loads, impacts and buckling. Those need SOLIDWORKS Simulation.
+- **Corrected 2026-12-30: the loads above are wrong.** The assembly shows 8T:50T, a chain that leaves P3 for a
+  separate shaft, and unequal sharing: P3 carries 1.35 of the 54T gear force. The worst load on B is 3140 N, not
+  1890 N. At 120 A the team's P3 is at safety factor **0.96**, not 2.7 (4 mm ribs 0.76, 3 mm ribs 0.70). SOLIDWORKS
+  gives 0.94 on the same loads. The outline was exported from the team's part, not the Drive DXF; on the old loads it
+  gives 2.8, 2.2 and 1.6. 0 Onshape requests.
 
 **2026-12-17 — offline second-kernel spike (build123d), cloud session.** Asked whether a code-CAD
 tool (OpenSCAD and similar) could cross-check the pocket grams without spending allocation.
