@@ -67,16 +67,27 @@ same judge. Record:
 ## Open experiments, in order
 
 1. **Computed layout vs the team's P3.** Done 2026-12-24 (above): not as it is.
-2. **Out-of-plane hit test in SOLIDWORKS Simulation** on the same plates. The
-   2D judge cannot see bending or impacts, and in FRC those probably govern.
-   This needs the Windows PC with SolidWorks (see Delegation).
-   **Chosen by the user as next (2026-12-24).** Brief:
-   `docs/experiments/out-of-plane-hit-test.md`. No folder is shared through
-   Remote Control; the user chose to run it in Claude Code on that PC.
-   Expect its result as its own PR into `corpus-and-team-standards`; check
-   it there before reporting. Phase B candidate from experiment 1: the team's
-   truss with solid material around bores A and B (not a band to D: see the
-   2026-12-30 correction above).
+2. **Out-of-plane hit test in SOLIDWORKS Simulation.** Phase A done 2026-12-30
+   (PR #11, `scripts/plate_fea/sw_sim/README.md`; loads corrected in PR #12).
+   Checked by the manager: the two PRs merge together, 535 tests pass, and
+   `sw_sim/p3_loads.py` reproduces B = 3,140 N. Every load is ASSUMED.
+   - Drive at 120 A, reverse: safety factor 0.94 (SolidWorks) and 0.96 (2D judge)
+     on the same loads, peaking in the A-B web. The 2.7 reported earlier was wrong.
+   - Side hit along the shaft at D: P3 yields at 237 N with the top free, 354 N
+     with it held. The 5,400 N case (SF 0.04) is a harsh guess. Buckling is not a
+     concern.
+   - **Blocked on four team answers:** the intake current limit; what the top tube
+     bolts to; whether the roller shaft is in D or C; and whether P3 or its A-B web
+     ever bent or cracked on the robot. The last one calibrates everything: the
+     plate survived a season. Rerun only what changes.
+   - Phase B (P3 with solid material around A and B, and the computed layout)
+     waits for those answers. CAD copies and solved studies exist only on the
+     user's PC in `C:\Users\zurla\sw-scratch\exp2-p3`.
+   - Lessons: the wrong number came from loads guessed without the assembly, not
+     from the solver. Start every strength check from the real assembly. Driving
+     Simulation over COM works but cost more than 30 h of wall time: two
+     cosworks.dll crashes (dispatch ids differ from the type library, so call by
+     name) and PC sleep. Worth a FINDINGS entry via `session-review` on the PC.
 3. **Beyond plates.** A gearbox from motor and ratio, checked against
    `geartrain.py` and `motors.py`. Then editing an existing team part (change one
    feature, check the rebuild), and an assembly with COTS STEP files plus
