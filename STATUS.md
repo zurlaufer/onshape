@@ -636,6 +636,25 @@ useless against unconstrained generation.
 
 ## Session log
 
+**2026-12-28: out-of-plane hit test on P3 in SOLIDWORKS Simulation, Phase A done** (`scripts/plate_fea/sw_sim/README.md`).
+**0 Onshape requests.** 6.35 mm, 289.3 g, yield 275 MPa (library 6061-T6). 2.5 mm mesh; ranges are top held to top free.
+- **An out-of-plane hit governs.** P3 yields at 237 to 354 N along the shaft at bore D. The assumed side
+  hit is 5400 N (safety factor 0.04 to 0.07); 1177 N on the top edge gives 0.19 to 0.23.
+- **Drive at 120 A in reverse: 0.94 to 0.99, not the 2D judge's 2.7.** The assembly shows 8T:50T, a chain to a
+  shaft outside P3, and P3 carrying 1.35 of the 54T gear force. `topopt.py` trained on the old loads too.
+- **The 2D judge's method holds:** on its own loads SOLIDWORKS gives 2.67 against its 2.7. Adding only
+  135 N along the shaft drops that to 1.26.
+- **Other cases:** 135 N at D alone 1.76 to 2.62, moving the bore 0.26 to 5.4 mm and tilting it 0.4 to 2.6 deg;
+  with reverse drive 0.91 to 0.99; 1000 N radial at D 4.25 (top free only).
+- **Buckling is not the limit:** load factor 59 with 135 N, 4.0 with 5400 N.
+- **Mesh 4 to 2.5 mm:** peaks rise by up to 12%.
+- **ASSUMED, all guesses the user asked for:** 6061-T6; 120 A; 20 DP 20 deg gears; 60 kg robot at 3 m/s stopping
+  in 50 mm (90 m/s2, 5400 N, all into this plate); 1.5 kg shaft (135 N); D is the intake roller shaft;
+  1000 N radial; edge hit 2 x robot weight (1177 N); 19 bolt holes fully fixed; gear origins at mid-face.
+- **To settle with the team:** what the top tube stub bolts to, which bore holds the intake shaft, the motor
+  current limit. The part came from `Intake_2026 Robot`, not `... V2`.
+- SOLIDWORKS crashed three times before or on waking from sleep; none during the final runs.
+
 **2026-12-24: computed load-path layout for P3 (`scripts/plate_fea/topopt.py`), cloud session.**
 **0 Onshape requests.** SIMP at the team's solid area, trained on 120 A fwd/rev with and without the B-D chain.
 - **Why the first plate was rejected:** it was not only the contour. `triangle` returns 31,604 of 60,000
